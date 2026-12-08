@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   Search, Plus, MapPin, Star, Box, 
   X, UserPlus
 } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
+import adminApi from '../services/adminApi';
+import { useAdminAuth } from '../context/adminAuthState';
 import './Drivers.css';
 
 const initialDrivers = [
@@ -14,14 +16,24 @@ const initialDrivers = [
   { init: 'AT', name: 'Alex Thompson', phone: '(555) 555-6666', loc: 'Austin, TX', truck: 'TRK-1005', rating: '4.6', loads: 98, status: 'Offline' }
 ];
 
+const FALLBACK_OWNER_OPTIONS = [
+  { value: 'rodriguez', label: 'Rodriguez Transport LLC' },
+  { value: 'fasthaul', label: 'FastHaul Logistics' },
+  { value: 'prime', label: 'Prime Fleet Services' },
+  { value: 'swift', label: 'Swift Cargo Inc' },
+  { value: 'truckpro', label: 'TruckPro Solutions' },
+  { value: 'reliable', label: 'Reliable Haul Co' },
+];
+
 const Drivers = () => {
+  const { isAuthenticated } = useAdminAuth();
   const [drivers, setDrivers] = useState(initialDrivers);
+  const [ownerOptions, setOwnerOptions] = useState(FALLBACK_OWNER_OPTIONS);
   const [searchQuery, setSearchQuery] = useState('');
-  
-  // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
-  
-  // Form State
+  const [formError, setFormError] = useState('');
+  const [feedback, setFeedback] = useState('');
+
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -33,18 +45,75 @@ const Drivers = () => {
     notes: ''
   });
 
+  const [reloadTick, setReloadTick] = useState(0);
+
+  const fetchDrivers = useCallback(() => {
+    setReloadTick((t) => t + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let cancelled = false;
+    adminApi
+      .getDrivers({ search: searchQuery })
+      .then((res) => {
+        if (cancelled) return;
+        if (Array.isArray(res.drivers)) setDrivers(res.drivers);
+        if (Array.isArray(res.ownerOperatorOptions) && res.ownerOperatorOptions.length > 0) {
+          setOwnerOptions(
+            res.ownerOperatorOptions.map((o) => ({
+              value: o.id || o.slug,
+              label: o.companyName || o.name,
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, searchQuery, reloadTick]);
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleAddDriver = (e) => {
+  const handleAddDriver = async (e) => {
     e.preventDefault();
-    if (!formData.name) return;
-    
-    const initials = formData.name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0,2) || 'NA';
-    
-    const newDriver = {
+    setFormError('');
+    if (!formData.name || !formData.email || !formData.phone || !formData.cdl || !formData.equipment) {
+      setFormError('Please fill in all required fields (*).');
+      return;
+    }
+
+    if (isAuthenticated) {
+      try {
+        const res = await adminApi.addDriver({
+          name: formData.name,
+          email: formData.email,
+          phone: formData.phone,
+          cdlNumber: formData.cdl,
+          operator: formData.operator,
+          equipmentType: formData.equipment,
+          accountStatus: formData.accountStatus,
+          notes: formData.notes,
+        });
+        setFeedback(res.message || 'Driver added successfully');
+        setFormData({
+          name: '', email: '', phone: '', cdl: '', operator: '', equipment: '', accountStatus: 'Active', notes: ''
+        });
+        setIsModalOpen(false);
+        await fetchDrivers();
+        return;
+      } catch (err) {
+        setFormError(err.message || 'Failed to add driver');
+        return;
+      }
+    }
+
+    const initials = formData.name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) || 'NA';
+    setDrivers([...drivers, {
       init: initials,
       name: formData.name,
       phone: formData.phone || '(000) 000-0000',
@@ -52,21 +121,31 @@ const Drivers = () => {
       truck: 'Unassigned',
       rating: '0.0',
       loads: 0,
-      status: formData.accountStatus === 'Active' ? 'Available' : 'Offline'
-    };
-    
-    setDrivers([...drivers, newDriver]);
-    
+      status: formData.accountStatus === 'Active' ? 'Available' : 'Suspended'
+    }]);
     setFormData({
       name: '', email: '', phone: '', cdl: '', operator: '', equipment: '', accountStatus: 'Active', notes: ''
     });
     setIsModalOpen(false);
   };
 
+  const handleToggleDriverStatus = async (dr) => {
+    if (!isAuthenticated || (!dr.driverCode && !dr.id)) return;
+    const isCurrentlySuspended = dr.status === 'Suspended';
+    const nextStatus = isCurrentlySuspended ? 'Available' : 'Suspended';
+    try {
+      const res = await adminApi.updateDriverStatus(dr.driverCode || dr.id, { status: nextStatus });
+      setFeedback(res.message || `${dr.name} status updated to ${nextStatus}`);
+      await fetchDrivers();
+    } catch (err) {
+      setFeedback(err.message || 'Could not update driver status');
+    }
+  };
+
   const filteredDrivers = drivers.filter(dr => 
     dr.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    dr.phone.includes(searchQuery) ||
-    dr.truck.toLowerCase().includes(searchQuery.toLowerCase())
+    String(dr.phone || '').includes(searchQuery) ||
+    String(dr.truck || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   return (
@@ -88,11 +167,18 @@ const Drivers = () => {
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
-            <button className="btn-primary-gold" onClick={() => setIsModalOpen(true)}>
+            <button className="btn-primary-gold" onClick={() => { setFormError(''); setIsModalOpen(true); }}>
               <Plus size={18} /> Add Driver
             </button>
           </div>
         </div>
+
+        {feedback && (
+          <div className="admin-feedback-banner">
+            <span>{feedback}</span>
+            <button onClick={() => setFeedback('')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 700 }}>×</button>
+          </div>
+        )}
 
         <div className="drivers-table-wrapper">
           <div className="dr-grid dr-header">
@@ -106,7 +192,7 @@ const Drivers = () => {
           
           <div className="drivers-rows">
             {filteredDrivers.map((dr, i) => (
-              <div key={i} className="dr-grid dr-row">
+              <div key={dr.id || dr.driverCode || i} className="dr-grid dr-row">
                 <div className="dr-ident">
                   <div className="dr-avatar-md">{dr.init}</div>
                   <div className="dr-info-col">
@@ -124,7 +210,11 @@ const Drivers = () => {
                 <div className="dr-loads-cell">
                   <Box size={14} /> {dr.loads}
                 </div>
-                <div>
+                <div
+                  style={{ cursor: isAuthenticated ? 'pointer' : 'default' }}
+                  title={isAuthenticated ? 'Click to toggle Active / Suspended' : ''}
+                  onClick={() => handleToggleDriverStatus(dr)}
+                >
                   <StatusBadge status={dr.status}>{dr.status}</StatusBadge>
                 </div>
               </div>
@@ -151,6 +241,7 @@ const Drivers = () => {
             </div>
             
             <div className="modal-body">
+              {formError && <div className="admin-error-banner">{formError}</div>}
               <div>
                 <div className="form-section-title">Personal Information</div>
                 <div className="form-grid">
@@ -174,18 +265,15 @@ const Drivers = () => {
               </div>
               
               <div>
-                <div className="form-section-title">Assignment & Equipment</div>
+                <div className="form-section-title">Assignment &amp; Equipment</div>
                 <div className="form-grid">
                   <div className="form-group form-full">
                     <label className="form-label">Assigned Owner Operator *</label>
                     <select name="operator" className="form-input" value={formData.operator} onChange={handleInputChange}>
                       <option value="">Select owner operator...</option>
-                      <option value="rodriguez">Rodriguez Transport LLC</option>
-                      <option value="fasthaul">FastHaul Logistics</option>
-                      <option value="prime">Prime Fleet Services</option>
-                      <option value="swift">Swift Cargo Inc</option>
-                      <option value="truckpro">TruckPro Solutions</option>
-                      <option value="reliable">Reliable Haul Co</option>
+                      {ownerOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
                     </select>
                   </div>
                   <div className="form-group form-full">
@@ -205,27 +293,27 @@ const Drivers = () => {
               </div>
               
               <div>
-                <div className="form-section-title">Status & Notes</div>
+                <div className="form-section-title">Status &amp; Notes</div>
                 <div className="form-grid">
                   <div className="form-group form-full">
                     <label className="form-label">Account Status</label>
                     <div className="status-toggle-row">
                       <button 
                         className={`status-btn ${formData.accountStatus === 'Active' ? 'status-btn-active-selected' : 'status-btn-active'}`}
-                        onClick={(e) => { e.preventDefault(); setFormData(p => ({...p, accountStatus: 'Active'}))}}
+                        onClick={(e) => { e.preventDefault(); setFormData(p => ({ ...p, accountStatus: 'Active' })); }}
                       >
                         Active
                       </button>
                       <button 
                         className={`status-btn ${formData.accountStatus === 'Suspended' ? 'status-btn-suspended-selected' : 'status-btn-active'}`}
-                        onClick={(e) => { e.preventDefault(); setFormData(p => ({...p, accountStatus: 'Suspended'}))}}
+                        onClick={(e) => { e.preventDefault(); setFormData(p => ({ ...p, accountStatus: 'Suspended' })); }}
                       >
                         Suspended
                       </button>
                     </div>
                   </div>
                   <div className="form-group form-full">
-                    <label className="form-label">Notes <span style={{color: '#94A3B8', fontWeight: 400}}>(optional)</span></label>
+                    <label className="form-label">Notes <span style={{ color: '#94A3B8', fontWeight: 400 }}>(optional)</span></label>
                     <textarea 
                       name="notes" 
                       className="form-input" 

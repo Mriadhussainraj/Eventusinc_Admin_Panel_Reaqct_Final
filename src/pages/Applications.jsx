@@ -1,16 +1,18 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { 
   Search, CheckCircle2, AlertCircle, AlertTriangle,
   MapPin, Mail, Phone, Calendar, User, 
-  Briefcase, Truck, FileCheck, RotateCcw,
+  Briefcase, Truck, RotateCcw,
   UserCheck, FileText, Download
 } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
+import adminApi from '../services/adminApi';
+import { useAdminAuth } from '../context/adminAuthState';
 import './Applications.css';
 
 const initialApplications = [
   {
-    id: 1, init: 'JP', cls: 'jp', name: 'James Patterson', status: 'Pending Review', type: 'Owner Operator', company: 'Patterson Freight Solutions', 
+    id: 1, applicationCode: 'APP-001', init: 'JP', cls: 'jp', name: 'James Patterson', status: 'Pending Review', type: 'Owner Operator', company: 'Patterson Freight Solutions', 
     date: '2024-02-15', loc: 'Denver, CO', email: 'james.p@newfleet.com', phone: '+1 (555) 123-4567',
     exp: '8 years', drivers: 4, trucks: 4, cdl: 'CDL-CO-8765432',
     docs: [
@@ -23,7 +25,7 @@ const initialApplications = [
     notes: 'Highly experienced operator with clean record.'
   },
   {
-    id: 2, init: 'LA', cls: 'la', name: 'Lisa Anderson', status: 'Pending Documents', type: 'Owner Operator', company: 'QuickHaul Express', 
+    id: 2, applicationCode: 'APP-002', init: 'LA', cls: 'la', name: 'Lisa Anderson', status: 'Pending Documents', type: 'Owner Operator', company: 'QuickHaul Express', 
     date: '2024-02-14', loc: 'Miami, FL', email: 'landerson@quickhaul.net', phone: '+1 (555) 234-5678',
     exp: '5 years', drivers: 2, trucks: 2, cdl: 'CDL-FL-5432109',
     docs: [
@@ -36,7 +38,7 @@ const initialApplications = [
     notes: 'Missing business license and W9 form.'
   },
   {
-    id: 3, init: 'MJ', cls: 'mj', name: 'Marcus Johnson', status: 'Pending Review', type: 'Driver', company: 'Reliable Roads Inc', 
+    id: 3, applicationCode: 'APP-003', init: 'MJ', cls: 'mj', name: 'Marcus Johnson', status: 'Pending Review', type: 'Driver', company: 'Reliable Roads Inc', 
     date: '2024-02-16', loc: 'Seattle, WA', email: 'mjohnson@reliableroads.com', phone: '+1 (555) 345-6789',
     exp: '12 years', drivers: null, trucks: null, cdl: 'CDL-WA-3456789',
     docs: [
@@ -49,7 +51,7 @@ const initialApplications = [
     notes: 'Experienced driver looking for owner operator partnership.'
   },
   {
-    id: 4, init: 'RF', cls: 'rf', name: 'Rachel Foster', status: 'Approved', type: 'Owner Operator', company: 'Prime Logistics Group', 
+    id: 4, applicationCode: 'APP-004', init: 'RF', cls: 'rf', name: 'Rachel Foster', status: 'Approved', type: 'Owner Operator', company: 'Prime Logistics Group', 
     date: '2024-02-12', loc: 'Nashville, TN', email: 'rfoster@primelogistics.com', phone: '+1 (555) 456-7890',
     exp: '10 years', drivers: 6, trucks: 6, cdl: 'CDL-TN-6789012',
     docs: [
@@ -62,7 +64,7 @@ const initialApplications = [
     notes: 'Approved - excellent credentials and references.'
   },
   {
-    id: 5, init: 'KM', cls: 'km', name: 'Kevin Martinez', status: 'Rejected', type: 'Owner Operator', company: 'Star Transport LLC', 
+    id: 5, applicationCode: 'APP-005', init: 'KM', cls: 'km', name: 'Kevin Martinez', status: 'Rejected', type: 'Owner Operator', company: 'Star Transport LLC', 
     date: '2024-02-08', loc: 'San Antonio, TX', email: 'kmartinez@startransport.com', phone: '+1 (555) 567-8901',
     exp: '4 years', drivers: 3, trucks: 3, cdl: 'CDL-TX-7890123',
     docs: [
@@ -78,15 +80,99 @@ const initialApplications = [
 ];
 
 const Applications = () => {
+  const { isAuthenticated } = useAdminAuth();
   const [apps, setApps] = useState(initialApplications);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All Status');
   const [typeFilter, setTypeFilter] = useState('All Types');
+  const [feedback, setFeedback] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
 
-  const updateStatus = (id, newStatus) => {
-    setApps(prev => prev.map(app => 
-      app.id === id ? { ...app, status: newStatus, rejectionReason: newStatus === 'Rejected' ? 'Manually Rejected' : undefined } : app
-    ));
+  const fetchApplications = useCallback(() => {
+    setReloadTick((t) => t + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let cancelled = false;
+    adminApi
+      .getApplications({ search, status: statusFilter, type: typeFilter })
+      .then((res) => {
+        if (cancelled) return;
+        if (Array.isArray(res.applications)) setApps(res.applications);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, search, statusFilter, typeFilter, reloadTick]);
+
+  const handleApprove = async (app) => {
+    const key = app.applicationCode || app.id;
+    if (isAuthenticated) {
+      try {
+        const res = await adminApi.approveApplication(key);
+        setFeedback(res.message || `Application ${key} approved`);
+        await fetchApplications();
+        return;
+      } catch (err) {
+        setFeedback(err.message || 'Approval failed');
+        return;
+      }
+    }
+    setApps(prev => prev.map(a => a.id === app.id ? { ...a, status: 'Approved', rejectionReason: undefined } : a));
+  };
+
+  const handleReject = async (app) => {
+    const key = app.applicationCode || app.id;
+    if (isAuthenticated) {
+      try {
+        const res = await adminApi.rejectApplication(key, 'Incomplete or non-compliant documentation');
+        setFeedback(res.message || `Application ${key} rejected`);
+        await fetchApplications();
+        return;
+      } catch (err) {
+        setFeedback(err.message || 'Rejection failed');
+        return;
+      }
+    }
+    setApps(prev => prev.map(a => a.id === app.id ? { ...a, status: 'Rejected', rejectionReason: 'Manually Rejected' } : a));
+  };
+
+  const handleRequestDocs = async (app) => {
+    const key = app.applicationCode || app.id;
+    const missing = (app.docs || []).filter(d => !d.verified).map(d => d.name);
+    if (isAuthenticated) {
+      try {
+        const res = await adminApi.requestApplicationDocuments(key, {
+          requestedDocuments: missing,
+          message: missing.length ? `Please upload: ${missing.join(', ')}` : 'Please upload updated compliance files',
+        });
+        setFeedback(res.message || `Document request sent for ${key}`);
+        await fetchApplications();
+        return;
+      } catch (err) {
+        setFeedback(err.message || 'Request failed');
+        return;
+      }
+    }
+    setFeedback(`Document request queued for ${app.name}`);
+  };
+
+  const handleReevaluate = async (app) => {
+    const key = app.applicationCode || app.id;
+    if (isAuthenticated) {
+      try {
+        const res = await adminApi.reevaluateApplication(key);
+        setFeedback(res.message || `Application ${key} moved to Pending Review`);
+        await fetchApplications();
+        return;
+      } catch (err) {
+        setFeedback(err.message || 'Re-evaluate failed');
+        return;
+      }
+    }
+    setApps(prev => prev.map(a => a.id === app.id ? { ...a, status: 'Pending Review', rejectionReason: undefined } : a));
   };
 
   const stats = useMemo(() => ({
@@ -111,6 +197,13 @@ const Applications = () => {
         <h2 className="applications-title">Onboarding Applications</h2>
         <p className="applications-subtitle">Review and approve new owner operator and driver applications</p>
       </div>
+
+      {feedback && (
+        <div className="admin-feedback-banner">
+          <span>{feedback}</span>
+          <button onClick={() => setFeedback('')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 700 }}>×</button>
+        </div>
+      )}
 
       {/* Alert Banner */}
       <div className="alert-banner">
@@ -176,7 +269,7 @@ const Applications = () => {
       {/* Application Cards */}
       <div className="applications-list">
         {filteredApps.map(app => (
-          <div className="application-card" key={app.id}>
+          <div className="application-card" key={app.id || app.applicationCode}>
             {/* Header */}
             <div className="app-card-header">
               <div className="app-profile-box">
@@ -201,15 +294,17 @@ const Applications = () => {
               <div className="app-actions">
                 {app.status === 'Pending Review' && (
                   <>
-                    <button className="btn-approve" onClick={() => updateStatus(app.id, 'Approved')}>Approve</button>
-                    <button className="btn-reject" onClick={() => updateStatus(app.id, 'Rejected')}>Reject</button>
+                    <button className="btn-approve" onClick={() => handleApprove(app)}>Approve</button>
+                    <button className="btn-reject" onClick={() => handleReject(app)}>Reject</button>
                   </>
                 )}
                 {app.status === 'Pending Documents' && (
-                  <button className="btn-request"><FileText size={14} /> Request Documents</button>
+                  <button className="btn-request" onClick={() => handleRequestDocs(app)}>
+                    <FileText size={14} /> Request Documents
+                  </button>
                 )}
                 {(app.status === 'Approved' || app.status === 'Rejected') && (
-                  <button className="btn-outline" onClick={() => updateStatus(app.id, 'Pending Review')}>
+                  <button className="btn-outline" onClick={() => handleReevaluate(app)}>
                     <RotateCcw size={14} /> Re-evaluate
                   </button>
                 )}

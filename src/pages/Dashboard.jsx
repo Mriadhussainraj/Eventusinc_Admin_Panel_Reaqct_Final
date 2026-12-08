@@ -1,11 +1,11 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
   Package, 
   Users, 
   Truck, 
   DollarSign, 
   TrendingUp,
-  MoreVertical,
   AlertCircle,
   FileCheck,
   ShieldAlert,
@@ -17,12 +17,14 @@ import {
 } from 'recharts';
 import './Dashboard.css';
 import StatusBadge from '../components/StatusBadge';
+import adminApi from '../services/adminApi';
+import { useAdminAuth } from '../context/adminAuthState';
 
-const StatCard = ({ icon: Icon, label, value, trend, isPositive = true, iconBg, iconColor }) => (
+const StatCard = ({ icon, label, value, trend, isPositive = true, iconBg, iconColor }) => (
   <div className="stat-card premium-card">
     <div className="stat-header">
-      <div className="icon-badge" style={{ backgroundColor: iconBg }}>
-        <Icon size={20} style={{ color: iconColor }} />
+      <div className="icon-badge" style={{ backgroundColor: iconBg, color: iconColor }}>
+        {icon}
       </div>
       {trend && (
         <div className={`stat-trend ${isPositive ? 'positive' : 'negative'}`}>
@@ -38,48 +40,100 @@ const StatCard = ({ icon: Icon, label, value, trend, isPositive = true, iconBg, 
   </div>
 );
 
+const DEFAULT_RECENT_LOADS = [
+  { route: 'Dallas → Denver', id: 'LD-001 | Dry Van', subtitle: 'LD-001 | Dry Van', status: 'In Transit', price: '$2,075' },
+  { route: 'Houston → Phoenix', id: 'LD-002 | Flatbed', subtitle: 'LD-002 | Flatbed', status: 'Assigned', price: '$3,250' },
+  { route: 'Los Angeles → Salt Lake City', id: 'LD-003 | Reefer', subtitle: 'LD-003 | Reefer', status: 'Available', price: '$2,890' },
+  { route: 'Chicago → Nashville', id: 'LD-004 | Dry Van', subtitle: 'LD-004 | Dry Van', status: 'Available', price: '$1,450' },
+  { route: 'Atlanta → Miami', id: 'LD-005 | Flatbed', subtitle: 'LD-005 | Flatbed', status: 'Available', price: '$1,680' },
+];
+
+const DEFAULT_DRIVER_STATUSES = [
+  { name: 'Marcus Johnson', location: 'Lubbock, TX', status: 'On Route' },
+  { name: 'David Kim', location: 'Houston, TX', status: 'On Route' },
+  { name: 'Carlos Rivera', location: 'Oklahoma City, OK', status: 'Available' },
+  { name: 'James Wilson', location: 'Dallas, TX', status: 'Resting' },
+  { name: 'Alex Thompson', location: 'Austin, TX', status: 'Offline' },
+];
+
+const DEFAULT_LOAD_STATUS_STATS = [
+  { label: 'In Transit', count: 1, color: '#10B981' },
+  { label: 'Assigned', count: 1, color: '#3B82F6' },
+  { label: 'Available', count: 3, color: '#C5973E' },
+  { label: 'Delivered', count: 2, color: '#64748B' },
+  { label: 'Pending', count: 1, color: '#F59E0B' },
+];
+
+const DEFAULT_PIE_DATA = [
+  { label: 'Assigned', count: 1, color: '#3B82F6' },
+  { label: 'In Transit', count: 1, color: '#10B981' },
+  { label: 'Pending', count: 1, color: '#F59E0B' },
+  { label: 'Delivered', count: 2, color: '#64748B' },
+  { label: 'Available', count: 3, color: '#C5973E' },
+];
+
+const DEFAULT_REVENUE_DATA = [
+  { name: 'Mon', revenue: 2500 },
+  { name: 'Tue', revenue: 3500 },
+  { name: 'Wed', revenue: 2000 },
+  { name: 'Thu', revenue: 3200 },
+  { name: 'Fri', revenue: 4000 },
+  { name: 'Sat', revenue: 1300 },
+  { name: 'Sun', revenue: 900 },
+];
+
+const DEFAULT_ALERTS = [
+  { severity: 'danger', title: 'Insurance Expiring', message: 'Marcus Johnson - 5 days' },
+  { severity: 'warning', title: 'CDL Renewal Due', message: 'David Kim - 30 days' },
+  { severity: 'success', title: 'All Trucks Inspected', message: 'Last check: Feb 15, 2026' },
+];
+
 const Dashboard = () => {
-  const recentLoads = [
-    { route: 'Dallas → Denver', id: 'LD-001 | Dry Van', status: 'In transit', price: '$2,075' },
-    { route: 'Houston → Phoenix', id: 'LD-002 | Flatbed', status: 'assigned', price: '$3,250' },
-    { route: 'Los Angeles → Salt Lake City', id: 'LD-003 | Reefer', status: 'available', price: '$2,890' },
-    { route: 'Chicago → Nashville', id: 'LD-004 | Dry Van', status: 'available', price: '$1,450' },
-    { route: 'Atlanta → Miami', id: 'LD-005 | Flatbed', status: 'available', price: '$1,680' },
-  ];
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAdminAuth();
+  const [stats, setStats] = useState({
+    totalLoads: 8,
+    activeDrivers: 4,
+    inTransit: 1,
+    revenueWeek: '$15,700',
+    revenueWeekTrend: '+24.2%',
+    isPositive: true,
+  });
+  const [recentLoads, setRecentLoads] = useState(DEFAULT_RECENT_LOADS);
+  const [driverStatuses, setDriverStatuses] = useState(DEFAULT_DRIVER_STATUSES);
+  const [loadStatusStats, setLoadStatusStats] = useState(DEFAULT_LOAD_STATUS_STATS);
+  const [pieData, setPieData] = useState(DEFAULT_PIE_DATA);
+  const [revenueData, setRevenueData] = useState(DEFAULT_REVENUE_DATA);
+  const [alerts, setAlerts] = useState(DEFAULT_ALERTS);
 
-  const driverStatuses = [
-    { name: 'Marcus Johnson', location: 'Lubbock, TX', status: 'On Route' },
-    { name: 'David Kim', location: 'Houston, TX', status: 'On Route' },
-    { name: 'Carlos Rivera', location: 'Oklahoma City, OK', status: 'Available' },
-    { name: 'James Wilson', location: 'Dallas, TX', status: 'Resting' },
-    { name: 'Alex Thompson', location: 'Austin, TX', status: 'Offline' },
-  ];
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    adminApi
+      .getDashboard()
+      .then((res) => {
+        if (!active) return;
+        if (res.stats) setStats(res.stats);
+        if (Array.isArray(res.recentLoads)) setRecentLoads(res.recentLoads);
+        if (Array.isArray(res.driverStatuses)) setDriverStatuses(res.driverStatuses);
+        if (Array.isArray(res.loadStatusStats)) setLoadStatusStats(res.loadStatusStats);
+        if (Array.isArray(res.pieData)) setPieData(res.pieData);
+        if (Array.isArray(res.weeklyRevenue)) setRevenueData(res.weeklyRevenue);
+        if (Array.isArray(res.alertsAndCompliance)) setAlerts(res.alertsAndCompliance);
+      })
+      .catch(() => {
+        // Retain fallback defaults when backend unavailable
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
 
-  const loadStatusStats = [
-    { label: 'In Transit', count: 1, color: '#10B981' },
-    { label: 'Assigned', count: 1, color: '#3B82F6' },
-    { label: 'Available', count: 3, color: '#C5973E' },
-    { label: 'Delivered', count: 2, color: '#64748B' },
-    { label: 'Pending', count: 1, color: '#F59E0B' },
-  ];
-
-  const pieData = [
-    { label: 'Assigned', count: 1, color: '#3B82F6' },
-    { label: 'In Transit', count: 1, color: '#10B981' },
-    { label: 'Pending', count: 1, color: '#F59E0B' },
-    { label: 'Delivered', count: 2, color: '#64748B' },
-    { label: 'Available', count: 3, color: '#C5973E' },
-  ];
-
-  const revenueData = [
-    { name: 'Mon', revenue: 2500 },
-    { name: 'Tue', revenue: 3500 },
-    { name: 'Wed', revenue: 2000 },
-    { name: 'Thu', revenue: 3200 },
-    { name: 'Fri', revenue: 4000 },
-    { name: 'Sat', revenue: 1300 },
-    { name: 'Sun', revenue: 900 },
-  ];
+  const renderAlertIcon = (severity) => {
+    if (severity === 'danger') return <ShieldAlert size={20} />;
+    if (severity === 'warning') return <AlertCircle size={20} />;
+    return <FileCheck size={20} />;
+  };
 
   return (
     <div className="dashboard-page fade-in">
@@ -90,33 +144,34 @@ const Dashboard = () => {
 
       <div className="stats-grid">
         <StatCard 
-          icon={Package} 
+          icon={<Package size={20} />} 
           label="Total Loads" 
-          value="8" 
+          value={String(stats.totalLoads ?? 8)} 
           iconBg="#EFF6FF" 
           iconColor="#3B82F6"
         />
         <StatCard 
-          icon={Users} 
+          icon={<Users size={20} />} 
           label="Active Drivers" 
-          value="4" 
+          value={String(stats.activeDrivers ?? 4)} 
           iconBg="#ECFDF5" 
           iconColor="#10B981"
         />
         <StatCard 
-          icon={Truck} 
+          icon={<Truck size={20} />} 
           label="In Transit" 
-          value="1" 
+          value={String(stats.inTransit ?? 1)} 
           iconBg="#FFF7ED" 
           iconColor="#F97316"
         />
         <StatCard 
-          icon={DollarSign} 
+          icon={<DollarSign size={20} />} 
           label="Revenue (Week)" 
-          value="$15,700" 
+          value={stats.revenueWeek || '$15,700'} 
           iconBg="#F5F3FF" 
           iconColor="#8B5CF6"
-          trend="+24.2%"
+          trend={stats.revenueWeekTrend || '+24.2%'}
+          isPositive={stats.isPositive !== false}
         />
       </div>
 
@@ -168,14 +223,14 @@ const Dashboard = () => {
           <div className="recent-loads premium-card">
             <div className="section-header">
               <h3>Recent Loads</h3>
-              <button className="view-all-btn">View All <ChevronRight size={14} /></button>
+              <button className="view-all-btn" onClick={() => navigate('/dispatch')}>View All <ChevronRight size={14} /></button>
             </div>
             <div className="load-list">
               {recentLoads.map((load, i) => (
-                <div key={i} className="load-item">
+                <div key={load._id || load.loadId || i} className="load-item">
                   <div className="load-info">
                     <p className="load-route">{load.route}</p>
-                    <p className="load-id">{load.id}</p>
+                    <p className="load-id">{load.subtitle || load.id}</p>
                   </div>
                   <div className="load-meta" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}>
                     <p className="load-price" style={{ marginBottom: 0 }}>{load.price}</p>
@@ -237,14 +292,14 @@ const Dashboard = () => {
           <div className="driver-status premium-card">
             <div className="section-header">
               <h3>Driver Status</h3>
-              <button className="view-all-btn">View All <ChevronRight size={14} /></button>
+              <button className="view-all-btn" onClick={() => navigate('/drivers')}>View All <ChevronRight size={14} /></button>
             </div>
             <div className="driver-list">
               {driverStatuses.map((driver, i) => (
-                <div key={i} className="driver-item">
+                <div key={driver.id || i} className="driver-item">
                   <div className="driver-avatar-circle">
-                    {driver.name.split(' ').map(n => n[0]).join('')}
-                    <span className="status-dot online"></span>
+                    {driver.initials || driver.name.split(' ').map(n => n[0]).join('')}
+                    <span className={`status-dot ${driver.isOnline === false ? 'offline' : 'online'}`}></span>
                   </div>
                   <div className="driver-info">
                     <p className="driver-name">{driver.name}</p>
@@ -260,37 +315,21 @@ const Dashboard = () => {
 
       <div className="alerts-section">
         <div className="section-header">
-          <h3>Alerts & Compliance</h3>
-          <button className="view-all-btn">View All <ChevronRight size={14} /></button>
+          <h3>Alerts &amp; Compliance</h3>
+          <button className="view-all-btn" onClick={() => navigate('/compliance')}>View All <ChevronRight size={14} /></button>
         </div>
         <div className="alerts-grid">
-          <div className="alert-card danger">
-            <div className="alert-icon-wrapper">
-              <ShieldAlert size={20} />
+          {alerts.map((alertItem, idx) => (
+            <div key={idx} className={`alert-card ${alertItem.severity}`}>
+              <div className="alert-icon-wrapper">
+                {renderAlertIcon(alertItem.severity)}
+              </div>
+              <div className="alert-info">
+                <h4>{alertItem.title}</h4>
+                <p>{alertItem.message}</p>
+              </div>
             </div>
-            <div className="alert-info">
-              <h4>Insurance Expiring</h4>
-              <p>Marcus Johnson - 5 days</p>
-            </div>
-          </div>
-          <div className="alert-card warning">
-            <div className="alert-icon-wrapper">
-              <AlertCircle size={20} />
-            </div>
-            <div className="alert-info">
-              <h4>CDL Renewal Due</h4>
-              <p>David Kim - 30 days</p>
-            </div>
-          </div>
-          <div className="alert-card success">
-            <div className="alert-icon-wrapper">
-              <FileCheck size={20} />
-            </div>
-            <div className="alert-info">
-              <h4>All Trucks Inspected</h4>
-              <p>Last check: Feb 15, 2026</p>
-            </div>
-          </div>
+          ))}
         </div>
       </div>
     </div>

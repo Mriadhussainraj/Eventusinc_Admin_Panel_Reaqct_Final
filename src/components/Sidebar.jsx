@@ -15,9 +15,12 @@ import {
   ChevronsUp,
   LogOut
 } from 'lucide-react';
+import { useAdminAuth } from '../context/adminAuthState';
 import './Sidebar.css';
 
 const Sidebar = () => {
+  const { logout } = useAdminAuth();
+
   const menuItems = [
     { icon: LayoutDashboard, label: 'Dashboard', path: '/' },
     { icon: Package, label: 'Dispatch / Loads', path: '/dispatch' },
@@ -59,7 +62,7 @@ const Sidebar = () => {
       </nav>
 
       <div className="sidebar-footer">
-        <button className="logout-btn">
+        <button className="logout-btn" onClick={logout}>
           <LogOut size={20} />
           <span>Sign Out</span>
         </button>

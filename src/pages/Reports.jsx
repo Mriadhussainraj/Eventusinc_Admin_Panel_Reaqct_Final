@@ -1,11 +1,10 @@
-import React from 'react';
-import { 
-  Download, 
-  TrendingUp, 
-  BarChart2, 
-  Clock, 
-  FileText,
-  ChevronRight
+import React, { useState, useEffect } from 'react';
+import {
+  Download,
+  TrendingUp,
+  BarChart2,
+  Clock,
+  FileText
 } from 'lucide-react';
 import {
   AreaChart,
@@ -16,12 +15,13 @@ import {
   Tooltip,
   ResponsiveContainer,
   BarChart,
-  Bar,
-  Cell
+  Bar
 } from 'recharts';
+import adminApi from '../services/adminApi';
+import { useAdminAuth } from '../context/adminAuthState';
 import './Reports.css';
 
-const revenueData = [
+const defaultRevenueData = [
   { name: 'Sep', revenue: 11200 },
   { name: 'Oct', revenue: 13800 },
   { name: 'Nov', revenue: 12400 },
@@ -30,7 +30,7 @@ const revenueData = [
   { name: 'Feb', revenue: 12350 },
 ];
 
-const loadCompletionData = [
+const defaultLoadCompletionData = [
   { name: 'Sep', completed: 42, cancelled: 3 },
   { name: 'Oct', completed: 51, cancelled: 2 },
   { name: 'Nov', completed: 38, cancelled: 5 },
@@ -39,7 +39,7 @@ const loadCompletionData = [
   { name: 'Feb', completed: 32, cancelled: 2 },
 ];
 
-const summaryData = [
+const defaultSummaryData = [
   { month: 'Sep 2026', revenue: '$11,200', loads: 42, cancelled: 3, rate: '93.3%' },
   { month: 'Oct 2026', revenue: '$13,800', loads: 51, cancelled: 2, rate: '96.2%' },
   { month: 'Nov 2026', revenue: '$12,400', loads: 38, cancelled: 5, rate: '88.4%' },
@@ -49,7 +49,41 @@ const summaryData = [
 ];
 
 const Reports = () => {
-  const handleExport = () => {
+  const { isAuthenticated } = useAdminAuth();
+  const [revenueData, setRevenueData] = useState(defaultRevenueData);
+  const [loadCompletionData, setLoadCompletionData] = useState(defaultLoadCompletionData);
+  const [summaryData, setSummaryData] = useState(defaultSummaryData);
+  const [feedback, setFeedback] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let cancelled = false;
+    adminApi
+      .getReports()
+      .then((res) => {
+        if (cancelled) return;
+        if (Array.isArray(res.revenueTrend)) setRevenueData(res.revenueTrend);
+        if (Array.isArray(res.loadCompletion)) setLoadCompletionData(res.loadCompletion);
+        if (Array.isArray(res.monthlySummary)) setSummaryData(res.monthlySummary);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
+
+  const handleExport = async () => {
+    if (isAuthenticated) {
+      try {
+        await adminApi.downloadFile('/admin/reports/export', 'reports_summary.csv');
+        setFeedback('Exported reports_summary.csv');
+        return;
+      } catch (err) {
+        setFeedback(err.message || 'Export failed');
+        return;
+      }
+    }
+
     const headers = ['Month', 'Revenue', 'Loads', 'Cancelled', 'Completion Rate'];
     const csvContent = [
       headers.join(','),
@@ -84,6 +118,13 @@ const Reports = () => {
           <Download size={16} /> Export All
         </button>
       </div>
+
+      {feedback && (
+        <div className="admin-feedback-banner">
+          <span>{feedback}</span>
+          <button onClick={() => setFeedback('')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 700 }}>×</button>
+        </div>
+      )}
 
       <div className="reports-stats-grid">
         <div className="report-stat-card">
@@ -132,43 +173,43 @@ const Reports = () => {
               <AreaChart data={revenueData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#C5973E" stopOpacity={0.1}/>
-                    <stop offset="95%" stopColor="#C5973E" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#C5973E" stopOpacity={0.1} />
+                    <stop offset="95%" stopColor="#C5973E" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="0" vertical={false} stroke="#F1F5F9" />
-                <XAxis 
-                  dataKey="name" 
-                  axisLine={false} 
-                  tickLine={false} 
-                  tick={{fill: '#94A3B8', fontSize: 12, fontWeight: 500}}
+                <XAxis
+                  dataKey="name"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: '#94A3B8', fontSize: 12, fontWeight: 500 }}
                   dy={15}
                 />
-                <YAxis 
-                  axisLine={false} 
-                  tickLine={false} 
-                  tick={{fill: '#94A3B8', fontSize: 12, fontWeight: 500}}
-                  tickFormatter={(value) => `$${value/1000}k`}
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: '#94A3B8', fontSize: 12, fontWeight: 500 }}
+                  tickFormatter={(value) => `$${value / 1000}k`}
                   domain={[0, 16000]}
                   ticks={[0, 4000, 8000, 12000, 16000]}
                 />
-                <Tooltip 
-                  contentStyle={{ 
-                    borderRadius: '12px', 
-                    border: 'none', 
+                <Tooltip
+                  contentStyle={{
+                    borderRadius: '12px',
+                    border: 'none',
                     boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
                     padding: '12px'
                   }}
                   itemStyle={{ fontWeight: 600, color: '#1E293B' }}
                   formatter={(value) => [`$${value.toLocaleString()}`, 'Revenue']}
                 />
-                <Area 
-                  type="monotone" 
-                  dataKey="revenue" 
-                  stroke="#C5973E" 
+                <Area
+                  type="monotone"
+                  dataKey="revenue"
+                  stroke="#C5973E"
                   strokeWidth={2}
-                  fillOpacity={1} 
-                  fill="url(#colorRevenue)" 
+                  fillOpacity={1}
+                  fill="url(#colorRevenue)"
                   animationDuration={1500}
                 />
               </AreaChart>
@@ -182,25 +223,25 @@ const Reports = () => {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={loadCompletionData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }} barGap={8}>
                 <CartesianGrid strokeDasharray="0" vertical={false} stroke="#F1F5F9" />
-                <XAxis 
-                  dataKey="name" 
-                  axisLine={false} 
-                  tickLine={false} 
-                  tick={{fill: '#94A3B8', fontSize: 12, fontWeight: 500}}
+                <XAxis
+                  dataKey="name"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: '#94A3B8', fontSize: 12, fontWeight: 500 }}
                   dy={15}
                 />
-                <YAxis 
-                  axisLine={false} 
-                  tickLine={false} 
-                  tick={{fill: '#94A3B8', fontSize: 12, fontWeight: 500}}
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: '#94A3B8', fontSize: 12, fontWeight: 500 }}
                   domain={[0, 60]}
                   ticks={[0, 15, 30, 45, 60]}
                 />
-                <Tooltip 
-                  cursor={{fill: '#F8FAFC'}}
-                  contentStyle={{ 
-                    borderRadius: '12px', 
-                    border: 'none', 
+                <Tooltip
+                  cursor={{ fill: '#F8FAFC' }}
+                  contentStyle={{
+                    borderRadius: '12px',
+                    border: 'none',
                     boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
                     padding: '12px'
                   }}

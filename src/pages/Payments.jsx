@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Search, Download, ExternalLink, DollarSign,
   CheckCircle2, Clock, AlertTriangle, TrendingUp,
@@ -6,12 +6,14 @@ import {
   MapPin, Truck, User, Hash, ArrowRight, Timer
 } from 'lucide-react';
 import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer, Area, AreaChart, ReferenceLine
+  XAxis, YAxis, CartesianGrid,
+  Tooltip, ResponsiveContainer, Area, AreaChart
 } from 'recharts';
+import adminApi from '../services/adminApi';
+import { useAdminAuth } from '../context/adminAuthState';
 import './Payments.css';
 
-/* ─── Chart datasets per period ─── */
+/* ─── Chart datasets per period (fallback) ─── */
 const chartDatasets = {
   'Last 30 Days': [
     { name: 'Week 1', payout: 38000 },
@@ -105,7 +107,10 @@ function useCountUp(target, duration = 1200, prefix = '', decimals = 0) {
   const [val, setVal] = useState(0);
   const started = useRef(false);
   useEffect(() => {
-    if (started.current) return;
+    if (started.current) {
+      const id = requestAnimationFrame(() => setVal(target));
+      return () => cancelAnimationFrame(id);
+    }
     started.current = true;
     const start = performance.now();
     const step = (now) => {
@@ -116,7 +121,7 @@ function useCountUp(target, duration = 1200, prefix = '', decimals = 0) {
     };
     requestAnimationFrame(step);
   }, [target, duration, decimals]);
-  return prefix + val.toLocaleString('en-US', decimals ? { minimumFractionDigits: decimals } : {});
+  return prefix + Number(val || 0).toLocaleString('en-US', decimals ? { minimumFractionDigits: decimals } : {});
 }
 
 /* ─── Stat card ─── */
@@ -169,7 +174,7 @@ const getStatusIcon = (status) => {
   }
 };
 
-const getEtaClass = (status, eta) => {
+const getEtaClass = (status) => {
   if (status === 'Completed') return 'eta-delivered';
   if (status === 'Failed') return 'eta-na';
   if (status === 'Processing') return 'eta-soon';
@@ -177,7 +182,7 @@ const getEtaClass = (status, eta) => {
 };
 
 /* ─── Detail Modal ─── */
-function DetailModal({ payout, onClose }) {
+function DetailModal({ payout, onClose, onAction }) {
   useEffect(() => {
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = ''; };
@@ -250,7 +255,7 @@ function DetailModal({ payout, onClose }) {
             <Timer size={14} className="modal-detail-icon" />
             <div>
               <p className="modal-detail-label">ETA</p>
-              <p className={`modal-detail-val modal-eta-val ${getEtaClass(payout.status, payout.eta)}`}>{payout.eta}</p>
+              <p className={`modal-detail-val modal-eta-val ${getEtaClass(payout.status)}`}>{payout.eta}</p>
             </div>
           </div>
           <div className="modal-detail-item">
@@ -263,8 +268,18 @@ function DetailModal({ payout, onClose }) {
         </div>
 
         {/* Actions */}
-        <div className="modal-actions">
+        <div className="modal-actions" style={{ flexWrap: 'wrap' }}>
           <button className="modal-btn-secondary" onClick={onClose}>Close</button>
+          {payout.status === 'Failed' && (
+            <button className="modal-btn-secondary" onClick={() => onAction(payout, 'retry')}>
+              Retry Payout
+            </button>
+          )}
+          {(payout.status === 'Pending' || payout.status === 'Processing') && (
+            <button className="modal-btn-secondary" onClick={() => onAction(payout, 'complete')}>
+              Approve &amp; Complete
+            </button>
+          )}
           <button className="modal-btn-primary" onClick={() => window.open('https://dashboard.stripe.com', '_blank')}>
             <CreditCard size={14} /> View in Stripe <ArrowRight size={14} />
           </button>
@@ -276,20 +291,89 @@ function DetailModal({ payout, onClose }) {
 
 /* ─── Main Component ─── */
 const Payments = () => {
+  const { isAuthenticated } = useAdminAuth();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All Status');
   const [chartPeriod, setChartPeriod] = useState('Last 30 Days');
-  const [chartKey, setChartKey] = useState(0);   // force re-mount → re-animate
+  const [chartKey, setChartKey] = useState(0);
   const [selectedPayout, setSelectedPayout] = useState(null);
+  const [payouts, setPayouts] = useState(initialPayouts);
+  const [stats, setStats] = useState({
+    totalPayouts: { amount: 31330, changeLabel: '+12.5% vs last week' },
+    completed: { amount: 11270, sub: '2 transactions' },
+    pending: { amount: 18480, sub: '3 transactions' },
+    failed: { count: 1, sub: 'Requires attention' },
+  });
+  const [chartData, setChartData] = useState(chartDatasets['Last 30 Days']);
+  const [feedback, setFeedback] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
 
-  const chartData = chartDatasets[chartPeriod];
+  const fetchPayments = useCallback(() => {
+    setReloadTick((t) => t + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let cancelled = false;
+    adminApi
+      .getPayments({ period: chartPeriod, search: searchTerm, status: statusFilter })
+      .then((res) => {
+        if (cancelled) return;
+        if (Array.isArray(res.payouts)) setPayouts(res.payouts);
+        if (res.stats) setStats(res.stats);
+        if (Array.isArray(res.chartData)) setChartData(res.chartData);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, chartPeriod, searchTerm, statusFilter, reloadTick]);
+
+  const activeChartData = isAuthenticated ? chartData : chartDatasets[chartPeriod] || chartData;
 
   const handlePeriodChange = (e) => {
     setChartPeriod(e.target.value);
-    setChartKey(k => k + 1);  // re-trigger animation
+    setChartKey(k => k + 1);
   };
 
-  const filteredPayouts = initialPayouts.filter(p => {
+  const handleExportReport = async () => {
+    if (isAuthenticated) {
+      try {
+        await adminApi.downloadFile(
+          `/admin/payments/export?status=${encodeURIComponent(statusFilter)}&search=${encodeURIComponent(searchTerm)}`,
+          'payments_report.csv'
+        );
+        setFeedback('Exported payments_report.csv');
+        return;
+      } catch (err) {
+        setFeedback(err.message || 'Export failed');
+        return;
+      }
+    }
+    const headers = 'Payout ID,Stripe ID,Operator,Period,Loads,Amount,Status,Date';
+    const rows = payouts.map((p) => [p.id, p.sub, p.operator, p.period, p.loads, p.amount, p.status, p.date].join(','));
+    const blob = new Blob([[headers, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'payments_report.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handlePayoutAction = async (payout, action) => {
+    try {
+      const res = await adminApi.updatePaymentStatus(payout.id, { action });
+      setFeedback(res.message || `Payout ${payout.id} updated`);
+      setSelectedPayout(res.payout || null);
+      await fetchPayments();
+    } catch (err) {
+      setFeedback(err.message || 'Payout action failed');
+    }
+  };
+
+  const filteredPayouts = payouts.filter(p => {
     const matchSearch = p.operator.toLowerCase().includes(searchTerm.toLowerCase()) ||
       p.id.toLowerCase().includes(searchTerm.toLowerCase());
     const matchStatus = statusFilter === 'All Status' || p.status === statusFilter;
@@ -298,7 +382,6 @@ const Payments = () => {
 
   return (
     <div className="payments-page fade-in">
-
       {/* Header */}
       <div className="payments-header">
         <div className="payments-title-group">
@@ -306,7 +389,7 @@ const Payments = () => {
           <p className="payments-subtitle">Monitor Stripe payouts and payment status</p>
         </div>
         <div className="payments-header-actions">
-          <button className="btn-export-pay">
+          <button className="btn-export-pay" onClick={handleExportReport}>
             <Download size={16} /> Export Report
           </button>
           <button className="btn-stripe" onClick={() => window.open('https://dashboard.stripe.com', '_blank')}>
@@ -315,31 +398,38 @@ const Payments = () => {
         </div>
       </div>
 
+      {feedback && (
+        <div className="admin-feedback-banner">
+          <span>{feedback}</span>
+          <button onClick={() => setFeedback('')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 700 }}>×</button>
+        </div>
+      )}
+
       {/* Stats Cards */}
       <div className="pay-stats-grid">
         <StatCard
           label="Total Payouts" iconClass="icon-blue-pay"
           icon={<DollarSign size={16} />}
-          valueRaw={31330} valueSuffix="$"
-          isChange="+12.5% vs last week"
+          valueRaw={stats.totalPayouts?.amount ?? 31330} valueSuffix="$"
+          isChange={stats.totalPayouts?.changeLabel || '+12.5% vs last week'}
         />
         <StatCard
           label="Completed" iconClass="icon-green-pay"
           icon={<CheckCircle2 size={16} />}
-          valueRaw={11270} valueSuffix="$"
-          sub="2 transactions"
+          valueRaw={stats.completed?.amount ?? 11270} valueSuffix="$"
+          sub={stats.completed?.sub || '2 transactions'}
         />
         <StatCard
           label="Pending" iconClass="icon-orange-pay"
           icon={<Clock size={16} />}
-          valueRaw={18480} valueSuffix="$"
-          sub="3 transactions"
+          valueRaw={stats.pending?.amount ?? 18480} valueSuffix="$"
+          sub={stats.pending?.sub || '3 transactions'}
         />
         <StatCard
           label="Failed" iconClass="icon-red-pay"
           icon={<AlertTriangle size={16} />}
-          valueRaw={1}
-          sub="Requires attention"
+          valueRaw={stats.failed?.count ?? 1}
+          sub={stats.failed?.sub || 'Requires attention'}
         />
       </div>
 
@@ -357,64 +447,63 @@ const Payments = () => {
         {/* Animated chart – key forces full re-mount when period changes */}
         <div className="pay-chart-animate-wrapper" key={chartKey}>
           <ResponsiveContainer width="100%" height={290}>
-            <AreaChart data={chartData} margin={{ top: 10, right: 20, left: 10, bottom: 5 }}>
+            <AreaChart data={activeChartData} margin={{ top: 10, right: 20, left: 10, bottom: 5 }}>
               <defs>
-                <linearGradient id="payoutGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#C5973E" stopOpacity={0.20} />
-                  <stop offset="95%" stopColor="#C5973E" stopOpacity={0} />
+                <linearGradient id="payGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.14} />
+                  <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.0} />
                 </linearGradient>
-                {/* Glow filter */}
-                <filter id="lineGlow">
-                  <feGaussianBlur stdDeviation="3" result="coloredBlur" />
-                  <feMerge>
-                    <feMergeNode in="coloredBlur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={true} />
               <XAxis
                 dataKey="name"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: '#94A3B8', fontSize: 12 }}
+                tick={{ fill: '#64748B', fontSize: 12 }}
+                dy={10}
               />
               <YAxis
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: '#94A3B8', fontSize: 12 }}
-                tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`}
+                tick={{ fill: '#64748B', fontSize: 12 }}
+                tickFormatter={(v) => `$${v / 1000}k`}
+                domain={[0, 60000]}
+                ticks={[0, 15000, 30000, 45000, 60000]}
               />
-              <Tooltip content={<CustomTooltip />} cursor={{ stroke: '#C5973E', strokeWidth: 1, strokeDasharray: '4 2' }} />
+              <Tooltip content={<CustomTooltip />} />
               <Area
                 type="monotone"
                 dataKey="payout"
-                stroke="#C5973E"
+                stroke="#3B82F6"
                 strokeWidth={2.5}
-                fill="url(#payoutGradient)"
-                dot={{ fill: '#C5973E', stroke: '#FFFFFF', strokeWidth: 2, r: 5 }}
-                activeDot={{ r: 8, stroke: '#C5973E', strokeWidth: 2, fill: '#FFFFFF' }}
-                animationDuration={1800}
-                animationEasing="ease-out"
+                fill="url(#payGrad)"
+                dot={{ r: 4, fill: '#3B82F6', stroke: '#fff', strokeWidth: 2 }}
+                activeDot={{ r: 7, fill: '#3B82F6', stroke: '#fff', strokeWidth: 2.5 }}
                 isAnimationActive={true}
+                animationDuration={1400}
+                animationEasing="ease-out"
               />
             </AreaChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      {/* Filters */}
+      {/* Search & Status Filter */}
       <div className="pay-filters">
         <div className="pay-search-box">
           <Search size={18} color="#94A3B8" />
           <input
             type="text"
-            placeholder="Search by operator name or payout ID..."
+            placeholder="Search by owner operator or payout ID..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
-        <select className="pay-filter-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+        <select
+          className="pay-filter-select"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
           <option>All Status</option>
           <option>Completed</option>
           <option>Pending</option>
@@ -423,71 +512,76 @@ const Payments = () => {
         </select>
       </div>
 
-      {/* Payouts Table */}
+      {/* Payout Table */}
       <div className="pay-table-wrapper">
         <div className="pay-grid pay-table-header">
-          <div>PAYOUT ID</div>
-          <div>OWNER OPERATOR</div>
-          <div>PERIOD</div>
-          <div>LOADS</div>
-          <div>AMOUNT</div>
-          <div>STATUS</div>
-          <div>ETA</div>
-          <div>DATE</div>
-          <div>ACTIONS</div>
+          <div>Payout ID</div>
+          <div>Owner Operator</div>
+          <div>Period</div>
+          <div>Loads</div>
+          <div>Amount</div>
+          <div>Status</div>
+          <div>ETA / Date</div>
+          <div style={{ textAlign: 'right' }}>Actions</div>
         </div>
-        {filteredPayouts.length === 0 && (
-          <div className="pay-empty-row">No payouts match your filters.</div>
-        )}
-        {filteredPayouts.map((payout) => (
-          <div key={payout.id} className="pay-grid pay-row">
-            <div className="pay-id-cell">
-              <span className="pay-id-main">{payout.id}</span>
-              <span className="pay-id-sub">{payout.sub}</span>
+
+        <div className="pay-rows">
+          {filteredPayouts.map((p) => (
+            <div key={p.id} className="pay-grid pay-row">
+              <div className="pay-id-cell">
+                <span className="pay-id-main">{p.id}</span>
+                <span className="pay-id-sub">{p.sub}</span>
+              </div>
+
+              <div className="pay-op-cell">
+                <div className="pay-avatar" style={{ backgroundColor: p.color }}>{p.init}</div>
+                <span className="pay-op-name">{p.operator}</span>
+              </div>
+
+              <div className="pay-period-cell">
+                <Calendar size={14} color="#94A3B8" />
+                <span>{p.period}</span>
+              </div>
+
+              <div className="pay-loads-cell">{p.loads} loads</div>
+
+              <div className="pay-amount-cell">
+                ${p.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+              </div>
+
+              <div className="pay-status-cell">
+                <span className={`pay-status-badge pay-badge-${p.status.toLowerCase()}`}>
+                  {getStatusIcon(p.status)}
+                  {p.status}
+                </span>
+                {p.failNote && <span className="pay-fail-note">{p.failNote}</span>}
+              </div>
+
+              <div className="pay-eta-cell">
+                <span className={`pay-eta-main ${getEtaClass(p.status)}`}>{p.eta}</span>
+                <span className="pay-eta-date">{p.date}</span>
+              </div>
+
+              <div className="pay-actions-cell">
+                <button className="pay-action-icon" title="View Details" onClick={() => setSelectedPayout(p)}>
+                  <Eye size={16} />
+                </button>
+                <button className="pay-action-icon" title="View in Stripe" onClick={() => window.open('https://dashboard.stripe.com', '_blank')}>
+                  <ExternalLink size={16} />
+                </button>
+              </div>
             </div>
-            <div className="pay-operator-cell">
-              <div className="pay-avatar" style={{ backgroundColor: payout.color }}>{payout.init}</div>
-              <span className="pay-operator-name">{payout.operator}</span>
-            </div>
-            <div className="pay-period-cell">
-              <Calendar size={14} /> {payout.period}
-            </div>
-            <div className="pay-loads-cell">{payout.loads} loads</div>
-            <div className="pay-amount-cell">${payout.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
-            <div>
-              <span className={`pay-status-pill pay-status-${payout.status.toLowerCase()}`}>
-                {getStatusIcon(payout.status)} {payout.status}
-              </span>
-              {payout.failNote && <div className="pay-failed-note">{payout.failNote}</div>}
-            </div>
-            {/* ETA Column */}
-            <div>
-              <span className={`pay-eta-badge ${getEtaClass(payout.status, payout.eta)}`}>
-                <Timer size={11} /> {payout.eta}
-              </span>
-            </div>
-            <div className="pay-date-cell">{payout.date}</div>
-            <div>
-              <button className="pay-view-link" onClick={() => setSelectedPayout(payout)}>
-                <Eye size={14} /> View Details
-              </button>
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
-      {/* Stripe Integration Banner */}
-      <div className="stripe-banner">
-        <div className="stripe-icon-box"><CreditCard size={22} /></div>
-        <div className="stripe-info">
-          <h4>Stripe Integration Active</h4>
-          <p>All payouts are processed through Stripe Connect. Owner operators receive automatic payouts to their connected bank accounts. View detailed transaction history and manage payment settings in your <a href="https://dashboard.stripe.com" target="_blank" rel="noreferrer">Stripe Dashboard</a>.</p>
-        </div>
-      </div>
-
-      {/* Detail Modal */}
+      {/* Modal */}
       {selectedPayout && (
-        <DetailModal payout={selectedPayout} onClose={() => setSelectedPayout(null)} />
+        <DetailModal
+          payout={selectedPayout}
+          onClose={() => setSelectedPayout(null)}
+          onAction={handlePayoutAction}
+        />
       )}
     </div>
   );
