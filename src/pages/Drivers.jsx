@@ -8,27 +8,10 @@ import adminApi from '../services/adminApi';
 import { useAdminAuth } from '../context/adminAuthState';
 import './Drivers.css';
 
-const initialDrivers = [
-  { init: 'MJ', name: 'Marcus Johnson', phone: '(555) 111-2222', loc: 'Lubbock, TX', truck: 'TRK-1001', rating: '4.9', loads: 234, status: 'On Route' },
-  { init: 'DK', name: 'David Kim', phone: '(555) 222-3333', loc: 'Houston, TX', truck: 'TRK-1002', rating: '4.7', loads: 189, status: 'On Route' },
-  { init: 'CR', name: 'Carlos Rivera', phone: '(555) 333-4444', loc: 'Oklahoma City, OK', truck: 'TRK-1003', rating: '4.8', loads: 312, status: 'Available' },
-  { init: 'JW', name: 'James Wilson', phone: '(555) 444-5555', loc: 'Dallas, TX', truck: 'TRK-1004', rating: '4.5', loads: 156, status: 'Resting' },
-  { init: 'AT', name: 'Alex Thompson', phone: '(555) 555-6666', loc: 'Austin, TX', truck: 'TRK-1005', rating: '4.6', loads: 98, status: 'Offline' }
-];
-
-const FALLBACK_OWNER_OPTIONS = [
-  { value: 'rodriguez', label: 'Rodriguez Transport LLC' },
-  { value: 'fasthaul', label: 'FastHaul Logistics' },
-  { value: 'prime', label: 'Prime Fleet Services' },
-  { value: 'swift', label: 'Swift Cargo Inc' },
-  { value: 'truckpro', label: 'TruckPro Solutions' },
-  { value: 'reliable', label: 'Reliable Haul Co' },
-];
-
 const Drivers = () => {
   const { isAuthenticated } = useAdminAuth();
-  const [drivers, setDrivers] = useState(initialDrivers);
-  const [ownerOptions, setOwnerOptions] = useState(FALLBACK_OWNER_OPTIONS);
+  const [drivers, setDrivers] = useState([]);
+  const [ownerOptions, setOwnerOptions] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [formError, setFormError] = useState('');
@@ -59,7 +42,7 @@ const Drivers = () => {
       .then((res) => {
         if (cancelled) return;
         if (Array.isArray(res.drivers)) setDrivers(res.drivers);
-        if (Array.isArray(res.ownerOperatorOptions) && res.ownerOperatorOptions.length > 0) {
+        if (Array.isArray(res.ownerOperatorOptions)) {
           setOwnerOptions(
             res.ownerOperatorOptions.map((o) => ({
               value: o.id || o.slug,
@@ -191,34 +174,40 @@ const Drivers = () => {
           </div>
           
           <div className="drivers-rows">
-            {filteredDrivers.map((dr, i) => (
-              <div key={dr.id || dr.driverCode || i} className="dr-grid dr-row">
-                <div className="dr-ident">
-                  <div className="dr-avatar-md">{dr.init}</div>
-                  <div className="dr-info-col">
-                    <span className="dr-main-name">{dr.name}</span>
-                    <span className="dr-sub-text">{dr.phone}</span>
+            {filteredDrivers.length === 0 ? (
+              <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#94A3B8', fontSize: '0.92rem' }}>
+                No drivers found
+              </div>
+            ) : (
+              filteredDrivers.map((dr, i) => (
+                <div key={dr.id || dr.driverCode || i} className="dr-grid dr-row">
+                  <div className="dr-ident">
+                    <div className="dr-avatar-md">{dr.init}</div>
+                    <div className="dr-info-col">
+                      <span className="dr-main-name">{dr.name}</span>
+                      <span className="dr-sub-text">{dr.phone}</span>
+                    </div>
+                  </div>
+                  <div className="dr-loc-cell">
+                    <MapPin size={14} /> {dr.loc}
+                  </div>
+                  <div className="dr-text-val">{dr.truck}</div>
+                  <div className="dr-rating-cell">
+                    <Star size={14} color="#F59E0B" fill="#F59E0B" /> {dr.rating}
+                  </div>
+                  <div className="dr-loads-cell">
+                    <Box size={14} /> {dr.loads}
+                  </div>
+                  <div
+                    style={{ cursor: isAuthenticated ? 'pointer' : 'default' }}
+                    title={isAuthenticated ? 'Click to toggle Active / Suspended' : ''}
+                    onClick={() => handleToggleDriverStatus(dr)}
+                  >
+                    <StatusBadge status={dr.status}>{dr.status}</StatusBadge>
                   </div>
                 </div>
-                <div className="dr-loc-cell">
-                  <MapPin size={14} /> {dr.loc}
-                </div>
-                <div className="dr-text-val">{dr.truck}</div>
-                <div className="dr-rating-cell">
-                  <Star size={14} color="#F59E0B" fill="#F59E0B" /> {dr.rating}
-                </div>
-                <div className="dr-loads-cell">
-                  <Box size={14} /> {dr.loads}
-                </div>
-                <div
-                  style={{ cursor: isAuthenticated ? 'pointer' : 'default' }}
-                  title={isAuthenticated ? 'Click to toggle Active / Suspended' : ''}
-                  onClick={() => handleToggleDriverStatus(dr)}
-                >
-                  <StatusBadge status={dr.status}>{dr.status}</StatusBadge>
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </div>

@@ -7,19 +7,9 @@ import adminApi from '../services/adminApi';
 import { useAdminAuth } from '../context/adminAuthState';
 import './Roles.css';
 
-const initialUsers = [
-  { id: 1, name: 'Numan Zafar', email: 'numan@eventus.com', role: 'Owner Operator', status: 'Active', lastLogin: '2 min ago', init: 'NZ', color: '#B5934A' },
-  { id: 2, name: 'Marcus Johnson', email: 'marcus.j@eventus.com', role: 'Driver', status: 'Active', lastLogin: '15 min ago', init: 'MJ', color: '#3B82F6' },
-  { id: 3, name: 'David Kim', email: 'david.k@eventus.com', role: 'Driver', status: 'Active', lastLogin: '1 hour ago', init: 'DK', color: '#3B82F6' },
-  { id: 4, name: 'Carlos Rivera', email: 'carlos.r@eventus.com', role: 'Driver', status: 'Active', lastLogin: '3 hours ago', init: 'CR', color: '#3B82F6' },
-  { id: 5, name: 'James Wilson', email: 'james.w@eventus.com', role: 'Driver', status: 'Suspended', lastLogin: '2 days ago', init: 'JW', color: '#3B82F6' },
-  { id: 6, name: 'Admin User', email: 'admin@eventus.com', role: 'Admin', status: 'Active', lastLogin: 'Just now', init: 'AU', color: '#8B5CF6' },
-  { id: 7, name: 'Alex Thompson', email: 'alex.t@eventus.com', role: 'Driver', status: 'Inactive', lastLogin: '1 week ago', init: 'AT', color: '#3B82F6' }
-];
-
 const Roles = () => {
   const { isAuthenticated } = useAdminAuth();
-  const [users, setUsers] = useState(initialUsers);
+  const [users, setUsers] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('All Roles');
   const [showEditModal, setShowEditModal] = useState(false);
@@ -203,32 +193,38 @@ const Roles = () => {
             <div style={{ textAlign: 'right' }}>Actions</div>
           </div>
           <div className="role-rows">
-            {filteredUsers.map((user) => (
-              <div key={user.id} className="role-grid role-row">
-                <div className="user-cell">
-                  <div className="user-avatar" style={{ backgroundColor: user.color }}>{user.init}</div>
-                  <div className="user-info-box">
-                    <span className="user-name">{user.name}</span>
-                    <span className="user-email">{user.email}</span>
+            {filteredUsers.length === 0 ? (
+              <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#94A3B8', fontSize: '0.92rem' }}>
+                No users found
+              </div>
+            ) : (
+              filteredUsers.map((user) => (
+                <div key={user.id} className="role-grid role-row">
+                  <div className="user-cell">
+                    <div className="user-avatar" style={{ backgroundColor: user.color }}>{user.init}</div>
+                    <div className="user-info-box">
+                      <span className="user-name">{user.name}</span>
+                      <span className="user-email">{user.email}</span>
+                    </div>
+                  </div>
+                  <div>
+                    <span className={`role-pill pill-${user.role.toLowerCase().replace(' ', '-')}`}>
+                      {user.role === 'Admin' && <Shield size={12} />}
+                      {user.role === 'Driver' && <Clock size={12} />}
+                      {user.role}
+                    </span>
+                  </div>
+                  <div>
+                    <span className={`status-pill-role status-${user.status.toLowerCase()}-r`}>{user.status}</span>
+                  </div>
+                  <div className="last-login-cell">{user.lastLogin}</div>
+                  <div className="actions-cell">
+                    <button className="action-btn edit" onClick={() => handleEdit(user)}><Edit2 size={16} /></button>
+                    <button className="action-btn delete" onClick={() => handleDelete(user.id)}><Trash2 size={16} /></button>
                   </div>
                 </div>
-                <div>
-                  <span className={`role-pill pill-${user.role.toLowerCase().replace(' ', '-')}`}>
-                    {user.role === 'Admin' && <Shield size={12} />}
-                    {user.role === 'Driver' && <Clock size={12} />}
-                    {user.role}
-                  </span>
-                </div>
-                <div>
-                  <span className={`status-pill-role status-${user.status.toLowerCase()}-r`}>{user.status}</span>
-                </div>
-                <div className="last-login-cell">{user.lastLogin}</div>
-                <div className="actions-cell">
-                  <button className="action-btn edit" onClick={() => handleEdit(user)}><Edit2 size={16} /></button>
-                  <button className="action-btn delete" onClick={() => handleDelete(user.id)}><Trash2 size={16} /></button>
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </div>

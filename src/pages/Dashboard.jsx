@@ -40,71 +40,49 @@ const StatCard = ({ icon, label, value, trend, isPositive = true, iconBg, iconCo
   </div>
 );
 
-const DEFAULT_RECENT_LOADS = [
-  { route: 'Dallas → Denver', id: 'LD-001 | Dry Van', subtitle: 'LD-001 | Dry Van', status: 'In Transit', price: '$2,075' },
-  { route: 'Houston → Phoenix', id: 'LD-002 | Flatbed', subtitle: 'LD-002 | Flatbed', status: 'Assigned', price: '$3,250' },
-  { route: 'Los Angeles → Salt Lake City', id: 'LD-003 | Reefer', subtitle: 'LD-003 | Reefer', status: 'Available', price: '$2,890' },
-  { route: 'Chicago → Nashville', id: 'LD-004 | Dry Van', subtitle: 'LD-004 | Dry Van', status: 'Available', price: '$1,450' },
-  { route: 'Atlanta → Miami', id: 'LD-005 | Flatbed', subtitle: 'LD-005 | Flatbed', status: 'Available', price: '$1,680' },
+const EMPTY_LOAD_STATUS_STATS = [
+  { label: 'In Transit', count: 0, color: '#10B981' },
+  { label: 'Assigned', count: 0, color: '#3B82F6' },
+  { label: 'Available', count: 0, color: '#C5973E' },
+  { label: 'Delivered', count: 0, color: '#64748B' },
+  { label: 'Pending', count: 0, color: '#F59E0B' },
 ];
 
-const DEFAULT_DRIVER_STATUSES = [
-  { name: 'Marcus Johnson', location: 'Lubbock, TX', status: 'On Route' },
-  { name: 'David Kim', location: 'Houston, TX', status: 'On Route' },
-  { name: 'Carlos Rivera', location: 'Oklahoma City, OK', status: 'Available' },
-  { name: 'James Wilson', location: 'Dallas, TX', status: 'Resting' },
-  { name: 'Alex Thompson', location: 'Austin, TX', status: 'Offline' },
+const EMPTY_PIE_DATA = [
+  { label: 'Assigned', count: 0, color: '#3B82F6' },
+  { label: 'In Transit', count: 0, color: '#10B981' },
+  { label: 'Pending', count: 0, color: '#F59E0B' },
+  { label: 'Delivered', count: 0, color: '#64748B' },
+  { label: 'Available', count: 0, color: '#C5973E' },
 ];
 
-const DEFAULT_LOAD_STATUS_STATS = [
-  { label: 'In Transit', count: 1, color: '#10B981' },
-  { label: 'Assigned', count: 1, color: '#3B82F6' },
-  { label: 'Available', count: 3, color: '#C5973E' },
-  { label: 'Delivered', count: 2, color: '#64748B' },
-  { label: 'Pending', count: 1, color: '#F59E0B' },
-];
-
-const DEFAULT_PIE_DATA = [
-  { label: 'Assigned', count: 1, color: '#3B82F6' },
-  { label: 'In Transit', count: 1, color: '#10B981' },
-  { label: 'Pending', count: 1, color: '#F59E0B' },
-  { label: 'Delivered', count: 2, color: '#64748B' },
-  { label: 'Available', count: 3, color: '#C5973E' },
-];
-
-const DEFAULT_REVENUE_DATA = [
-  { name: 'Mon', revenue: 2500 },
-  { name: 'Tue', revenue: 3500 },
-  { name: 'Wed', revenue: 2000 },
-  { name: 'Thu', revenue: 3200 },
-  { name: 'Fri', revenue: 4000 },
-  { name: 'Sat', revenue: 1300 },
-  { name: 'Sun', revenue: 900 },
-];
-
-const DEFAULT_ALERTS = [
-  { severity: 'danger', title: 'Insurance Expiring', message: 'Marcus Johnson - 5 days' },
-  { severity: 'warning', title: 'CDL Renewal Due', message: 'David Kim - 30 days' },
-  { severity: 'success', title: 'All Trucks Inspected', message: 'Last check: Feb 15, 2026' },
+const EMPTY_REVENUE_DATA = [
+  { name: 'Mon', revenue: 0 },
+  { name: 'Tue', revenue: 0 },
+  { name: 'Wed', revenue: 0 },
+  { name: 'Thu', revenue: 0 },
+  { name: 'Fri', revenue: 0 },
+  { name: 'Sat', revenue: 0 },
+  { name: 'Sun', revenue: 0 },
 ];
 
 const Dashboard = () => {
   const navigate = useNavigate();
   const { isAuthenticated } = useAdminAuth();
   const [stats, setStats] = useState({
-    totalLoads: 8,
-    activeDrivers: 4,
-    inTransit: 1,
-    revenueWeek: '$15,700',
-    revenueWeekTrend: '+24.2%',
+    totalLoads: 0,
+    activeDrivers: 0,
+    inTransit: 0,
+    revenueWeek: '$0',
+    revenueWeekTrend: '0%',
     isPositive: true,
   });
-  const [recentLoads, setRecentLoads] = useState(DEFAULT_RECENT_LOADS);
-  const [driverStatuses, setDriverStatuses] = useState(DEFAULT_DRIVER_STATUSES);
-  const [loadStatusStats, setLoadStatusStats] = useState(DEFAULT_LOAD_STATUS_STATS);
-  const [pieData, setPieData] = useState(DEFAULT_PIE_DATA);
-  const [revenueData, setRevenueData] = useState(DEFAULT_REVENUE_DATA);
-  const [alerts, setAlerts] = useState(DEFAULT_ALERTS);
+  const [recentLoads, setRecentLoads] = useState([]);
+  const [driverStatuses, setDriverStatuses] = useState([]);
+  const [loadStatusStats, setLoadStatusStats] = useState(EMPTY_LOAD_STATUS_STATS);
+  const [pieData, setPieData] = useState(EMPTY_PIE_DATA);
+  const [revenueData, setRevenueData] = useState(EMPTY_REVENUE_DATA);
+  const [alerts, setAlerts] = useState([]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -121,9 +99,7 @@ const Dashboard = () => {
         if (Array.isArray(res.weeklyRevenue)) setRevenueData(res.weeklyRevenue);
         if (Array.isArray(res.alertsAndCompliance)) setAlerts(res.alertsAndCompliance);
       })
-      .catch(() => {
-        // Retain fallback defaults when backend unavailable
-      });
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -146,31 +122,31 @@ const Dashboard = () => {
         <StatCard 
           icon={<Package size={20} />} 
           label="Total Loads" 
-          value={String(stats.totalLoads ?? 8)} 
+          value={String(stats.totalLoads ?? 0)} 
           iconBg="#EFF6FF" 
           iconColor="#3B82F6"
         />
         <StatCard 
           icon={<Users size={20} />} 
           label="Active Drivers" 
-          value={String(stats.activeDrivers ?? 4)} 
+          value={String(stats.activeDrivers ?? 0)} 
           iconBg="#ECFDF5" 
           iconColor="#10B981"
         />
         <StatCard 
           icon={<Truck size={20} />} 
           label="In Transit" 
-          value={String(stats.inTransit ?? 1)} 
+          value={String(stats.inTransit ?? 0)} 
           iconBg="#FFF7ED" 
           iconColor="#F97316"
         />
         <StatCard 
           icon={<DollarSign size={20} />} 
           label="Revenue (Week)" 
-          value={stats.revenueWeek || '$15,700'} 
+          value={stats.revenueWeek || '$0'} 
           iconBg="#F5F3FF" 
           iconColor="#8B5CF6"
-          trend={stats.revenueWeekTrend || '+24.2%'}
+          trend={stats.revenueWeekTrend || '0%'}
           isPositive={stats.isPositive !== false}
         />
       </div>
@@ -200,9 +176,8 @@ const Dashboard = () => {
                     axisLine={false} 
                     tickLine={false} 
                     tick={{ fill: '#94A3B8', fontSize: 13, fontWeight: 600 }}
-                    tickFormatter={(value) => `$${value / 1000}k`}
-                    domain={[0, 4000]}
-                    ticks={[0, 1000, 2000, 3000, 4000]}
+                    tickFormatter={(value) => `$${value >= 1000 ? `${(value / 1000).toFixed(1).replace(/\.0$/, '')}k` : value}`}
+                    domain={[0, 'auto']}
                   />
                   <RechartsTooltip 
                     cursor={{ fill: 'rgba(0,0,0,0.02)' }}
@@ -226,18 +201,24 @@ const Dashboard = () => {
               <button className="view-all-btn" onClick={() => navigate('/dispatch')}>View All <ChevronRight size={14} /></button>
             </div>
             <div className="load-list">
-              {recentLoads.map((load, i) => (
-                <div key={load._id || load.loadId || i} className="load-item">
-                  <div className="load-info">
-                    <p className="load-route">{load.route}</p>
-                    <p className="load-id">{load.subtitle || load.id}</p>
-                  </div>
-                  <div className="load-meta" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}>
-                    <p className="load-price" style={{ marginBottom: 0 }}>{load.price}</p>
-                    <StatusBadge status={load.status}>{load.status}</StatusBadge>
-                  </div>
+              {recentLoads.length === 0 ? (
+                <div style={{ padding: '2rem 1rem', textAlign: 'center', color: '#94A3B8', fontSize: '0.9rem' }}>
+                  No recent loads yet
                 </div>
-              ))}
+              ) : (
+                recentLoads.map((load, i) => (
+                  <div key={load._id || load.loadId || i} className="load-item">
+                    <div className="load-info">
+                      <p className="load-route">{load.route}</p>
+                      <p className="load-id">{load.subtitle || load.id}</p>
+                    </div>
+                    <div className="load-meta" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}>
+                      <p className="load-price" style={{ marginBottom: 0 }}>{load.price}</p>
+                      <StatusBadge status={load.status}>{load.status}</StatusBadge>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -248,32 +229,38 @@ const Dashboard = () => {
               <h3>Load Status</h3>
             </div>
             <div className="donut-chart-wrapper" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-              <div className="donut-visual" style={{ width: '100%', height: '220px', marginBottom: '2rem' }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={pieData}
-                      cx="50%"
-                      cy="50%"
-                      startAngle={90}
-                      endAngle={-270}
-                      innerRadius="50%"
-                      outerRadius="85%"
-                      paddingAngle={4}
-                      dataKey="count"
-                      stroke="none"
-                      animationDuration={1500}
-                    >
-                      {pieData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <RechartsTooltip 
-                      contentStyle={{ borderRadius: '12px', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
-                      itemStyle={{ color: '#0F1B2D', fontWeight: 600 }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
+              <div className="donut-visual" style={{ width: '100%', height: '220px', marginBottom: '2rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                {pieData.every((entry) => Number(entry.count || 0) === 0) ? (
+                  <div style={{ textAlign: 'center', color: '#94A3B8', fontSize: '0.9rem' }}>
+                    No load status data yet
+                  </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={pieData}
+                        cx="50%"
+                        cy="50%"
+                        startAngle={90}
+                        endAngle={-270}
+                        innerRadius="50%"
+                        outerRadius="85%"
+                        paddingAngle={4}
+                        dataKey="count"
+                        stroke="none"
+                        animationDuration={1500}
+                      >
+                        {pieData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <RechartsTooltip 
+                        contentStyle={{ borderRadius: '12px', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
+                        itemStyle={{ color: '#0F1B2D', fontWeight: 600 }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                )}
               </div>
               <div className="donut-legend">
                 {loadStatusStats.map((stat, i) => (
@@ -295,19 +282,25 @@ const Dashboard = () => {
               <button className="view-all-btn" onClick={() => navigate('/drivers')}>View All <ChevronRight size={14} /></button>
             </div>
             <div className="driver-list">
-              {driverStatuses.map((driver, i) => (
-                <div key={driver.id || i} className="driver-item">
-                  <div className="driver-avatar-circle">
-                    {driver.initials || driver.name.split(' ').map(n => n[0]).join('')}
-                    <span className={`status-dot ${driver.isOnline === false ? 'offline' : 'online'}`}></span>
-                  </div>
-                  <div className="driver-info">
-                    <p className="driver-name">{driver.name}</p>
-                    <p className="driver-location">{driver.location}</p>
-                  </div>
-                  <StatusBadge status={driver.status}>{driver.status}</StatusBadge>
+              {driverStatuses.length === 0 ? (
+                <div style={{ padding: '2rem 1rem', textAlign: 'center', color: '#94A3B8', fontSize: '0.9rem' }}>
+                  No drivers registered yet
                 </div>
-              ))}
+              ) : (
+                driverStatuses.map((driver, i) => (
+                  <div key={driver.id || i} className="driver-item">
+                    <div className="driver-avatar-circle">
+                      {driver.initials || driver.name.split(' ').map(n => n[0]).join('')}
+                      <span className={`status-dot ${driver.isOnline === false ? 'offline' : 'online'}`}></span>
+                    </div>
+                    <div className="driver-info">
+                      <p className="driver-name">{driver.name}</p>
+                      <p className="driver-location">{driver.location}</p>
+                    </div>
+                    <StatusBadge status={driver.status}>{driver.status}</StatusBadge>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -319,17 +312,23 @@ const Dashboard = () => {
           <button className="view-all-btn" onClick={() => navigate('/compliance')}>View All <ChevronRight size={14} /></button>
         </div>
         <div className="alerts-grid">
-          {alerts.map((alertItem, idx) => (
-            <div key={idx} className={`alert-card ${alertItem.severity}`}>
-              <div className="alert-icon-wrapper">
-                {renderAlertIcon(alertItem.severity)}
-              </div>
-              <div className="alert-info">
-                <h4>{alertItem.title}</h4>
-                <p>{alertItem.message}</p>
-              </div>
+          {alerts.length === 0 ? (
+            <div className="alert-card" style={{ gridColumn: '1 / -1', justifyContent: 'center', color: '#94A3B8', fontSize: '0.9rem' }}>
+              No active compliance alerts
             </div>
-          ))}
+          ) : (
+            alerts.map((alertItem, idx) => (
+              <div key={idx} className={`alert-card ${alertItem.severity}`}>
+                <div className="alert-icon-wrapper">
+                  {renderAlertIcon(alertItem.severity)}
+                </div>
+                <div className="alert-info">
+                  <h4>{alertItem.title}</h4>
+                  <p>{alertItem.message}</p>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </div>

@@ -6,18 +6,10 @@ import adminApi from '../services/adminApi';
 import { useAdminAuth } from '../context/adminAuthState';
 import './Compliance.css';
 
-const initialComplianceData = [
-  { id: 'DRV-001', init: 'MJ', name: 'Marcus Johnson', cdl: 'Success', ins: 'Warning', med: 'Success', drug: 'Success', overall: 'Warning' },
-  { id: 'DRV-002', init: 'DK', name: 'David Kim', cdl: 'Success', ins: 'Success', med: 'Success', drug: 'Success', overall: 'Compliant' },
-  { id: 'DRV-003', init: 'CR', name: 'Carlos Rivera', cdl: 'Success', ins: 'Success', med: 'Warning', drug: 'Success', overall: 'Warning' },
-  { id: 'DRV-004', init: 'JW', name: 'James Wilson', cdl: 'Danger', ins: 'Success', med: 'Success', drug: 'Danger', overall: 'Non-Compliant' },
-  { id: 'DRV-005', init: 'AT', name: 'Alex Thompson', cdl: 'Success', ins: 'Success', med: 'Success', drug: 'Success', overall: 'Compliant' }
-];
-
 const Compliance = () => {
   const { isAuthenticated } = useAdminAuth();
-  const [data, setData] = useState(initialComplianceData);
-  const [stats, setStats] = useState({ fullyCompliant: 2, warnings: 2, nonCompliant: 1 });
+  const [data, setData] = useState([]);
+  const [stats, setStats] = useState({ fullyCompliant: 0, warnings: 0, nonCompliant: 0 });
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All Status');
   const [reviewModal, setReviewModal] = useState(null);
@@ -128,7 +120,7 @@ const Compliance = () => {
               <ShieldCheck size={24} />
             </div>
             <div className="comp-stat-text-box">
-              <span className="comp-stat-val">{stats.fullyCompliant ?? 2}</span>
+              <span className="comp-stat-val">{stats.fullyCompliant ?? 0}</span>
               <span className="comp-stat-label">Fully Compliant</span>
             </div>
           </div>
@@ -137,7 +129,7 @@ const Compliance = () => {
               <Clock size={24} />
             </div>
             <div className="comp-stat-text-box">
-              <span className="comp-stat-val">{stats.warnings ?? 2}</span>
+              <span className="comp-stat-val">{stats.warnings ?? 0}</span>
               <span className="comp-stat-label">Warnings</span>
             </div>
           </div>
@@ -146,7 +138,7 @@ const Compliance = () => {
               <FileWarning size={24} />
             </div>
             <div className="comp-stat-text-box">
-              <span className="comp-stat-val">{stats.nonCompliant ?? 1}</span>
+              <span className="comp-stat-val">{stats.nonCompliant ?? 0}</span>
               <span className="comp-stat-label">Non-Compliant</span>
             </div>
           </div>
@@ -185,36 +177,42 @@ const Compliance = () => {
           </div>
           
           <div className="comp-rows">
-            {filteredData.map((row, i) => (
-              <div key={row.id || i} className="comp-grid comp-row">
-                <div className="comp-driver-info">
-                  <div className="comp-avatar">{row.init}</div>
-                  <div className="comp-name-box">
-                    <span className="comp-name">{row.name}</span>
-                    <span className="comp-id">{row.id}</span>
-                  </div>
-                </div>
-                
-                <div className="status-dot-cell" style={{ cursor: isAuthenticated ? 'pointer' : 'default' }} onClick={() => isAuthenticated && setReviewModal({ driver: row, docKey: 'CDL', label: 'CDL License', current: row.cdl })}>
-                  <div className={`compliance-dot ${getDotClass(row.cdl)}`}></div>
-                </div>
-                <div className="status-dot-cell" style={{ cursor: isAuthenticated ? 'pointer' : 'default' }} onClick={() => isAuthenticated && setReviewModal({ driver: row, docKey: 'Insurance', label: 'Liability Insurance', current: row.ins })}>
-                  <div className={`compliance-dot ${getDotClass(row.ins)}`}></div>
-                </div>
-                <div className="status-dot-cell" style={{ cursor: isAuthenticated ? 'pointer' : 'default' }} onClick={() => isAuthenticated && setReviewModal({ driver: row, docKey: 'Medical', label: 'Medical Certificate', current: row.med })}>
-                  <div className={`compliance-dot ${getDotClass(row.med)}`}></div>
-                </div>
-                <div className="status-dot-cell" style={{ cursor: isAuthenticated ? 'pointer' : 'default' }} onClick={() => isAuthenticated && setReviewModal({ driver: row, docKey: 'Drug Test', label: 'Drug Test Results', current: row.drug })}>
-                  <div className={`compliance-dot ${getDotClass(row.drug)}`}></div>
-                </div>
-                
-                <div style={{ display: 'flex', justifyContent: 'center' }}>
-                  <div className={`status-pill ${getPillClass(row.overall)}`}>
-                    {row.overall}
-                  </div>
-                </div>
+            {filteredData.length === 0 ? (
+              <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#94A3B8', fontSize: '0.92rem' }}>
+                No driver compliance records found
               </div>
-            ))}
+            ) : (
+              filteredData.map((row, i) => (
+                <div key={row.id || i} className="comp-grid comp-row">
+                  <div className="comp-driver-info">
+                    <div className="comp-avatar">{row.init}</div>
+                    <div className="comp-name-box">
+                      <span className="comp-name">{row.name}</span>
+                      <span className="comp-id">{row.id}</span>
+                    </div>
+                  </div>
+                  
+                  <div className="status-dot-cell" style={{ cursor: isAuthenticated ? 'pointer' : 'default' }} onClick={() => isAuthenticated && setReviewModal({ driver: row, docKey: 'CDL', label: 'CDL License', current: row.cdl })}>
+                    <div className={`compliance-dot ${getDotClass(row.cdl)}`}></div>
+                  </div>
+                  <div className="status-dot-cell" style={{ cursor: isAuthenticated ? 'pointer' : 'default' }} onClick={() => isAuthenticated && setReviewModal({ driver: row, docKey: 'Insurance', label: 'Liability Insurance', current: row.ins })}>
+                    <div className={`compliance-dot ${getDotClass(row.ins)}`}></div>
+                  </div>
+                  <div className="status-dot-cell" style={{ cursor: isAuthenticated ? 'pointer' : 'default' }} onClick={() => isAuthenticated && setReviewModal({ driver: row, docKey: 'Medical', label: 'Medical Certificate', current: row.med })}>
+                    <div className={`compliance-dot ${getDotClass(row.med)}`}></div>
+                  </div>
+                  <div className="status-dot-cell" style={{ cursor: isAuthenticated ? 'pointer' : 'default' }} onClick={() => isAuthenticated && setReviewModal({ driver: row, docKey: 'Drug Test', label: 'Drug Test Results', current: row.drug })}>
+                    <div className={`compliance-dot ${getDotClass(row.drug)}`}></div>
+                  </div>
+                  
+                  <div style={{ display: 'flex', justifyContent: 'center' }}>
+                    <div className={`status-pill ${getPillClass(row.overall)}`}>
+                      {row.overall}
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>

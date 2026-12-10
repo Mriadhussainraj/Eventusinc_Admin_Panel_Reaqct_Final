@@ -10,7 +10,7 @@ const AdminAuthProvider = ({ children }) => {
   const [isBackendOnline, setIsBackendOnline] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(5);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const syncNotifications = useCallback(async () => {
     try {
@@ -18,7 +18,8 @@ const AdminAuthProvider = ({ children }) => {
       setNotifications(data.notifications || []);
       setUnreadCount(Number(data.unreadCount ?? 0));
     } catch {
-      // Keep fallback state if offline
+      setNotifications([]);
+      setUnreadCount(0);
     }
   }, []);
 
@@ -121,6 +122,8 @@ const AdminAuthProvider = ({ children }) => {
       // Ignore
     }
     setAdminUser(null);
+    setNotifications([]);
+    setUnreadCount(0);
     setShowLoginModal(true);
   }, []);
 

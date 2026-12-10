@@ -75,34 +75,41 @@ function AdminLoginModal() {
   );
 }
 
+function AdminShell() {
+  const { isAuthenticated } = useAdminAuth();
+  return (
+    <Router>
+      <div className="app-container">
+        <Sidebar />
+        <main className="main-content">
+          <TopBar />
+          <div className="content-wrapper" key={isAuthenticated ? 'auth' : 'anon'}>
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/dispatch" element={<Dispatch />} />
+              <Route path="/fleet" element={<Fleet />} />
+              <Route path="/owners" element={<Owners />} />
+              <Route path="/owners/:id" element={<OwnerDetails />} />
+              <Route path="/drivers" element={<Drivers />} />
+              <Route path="/applications" element={<Applications />} />
+              <Route path="/compliance" element={<Compliance />} />
+              <Route path="/roles" element={<Roles />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="/payments" element={<Payments />} />
+              <Route path="/reports" element={<Reports />} />
+            </Routes>
+          </div>
+        </main>
+      </div>
+      <AdminLoginModal />
+    </Router>
+  );
+}
+
 function App() {
   return (
     <AdminAuthProvider>
-      <Router>
-        <div className="app-container">
-          <Sidebar />
-          <main className="main-content">
-            <TopBar />
-            <div className="content-wrapper">
-              <Routes>
-                <Route path="/" element={<Dashboard />} />
-                <Route path="/dispatch" element={<Dispatch />} />
-                <Route path="/fleet" element={<Fleet />} />
-                <Route path="/owners" element={<Owners />} />
-                <Route path="/owners/:id" element={<OwnerDetails />} />
-                <Route path="/drivers" element={<Drivers />} />
-                <Route path="/applications" element={<Applications />} />
-                <Route path="/compliance" element={<Compliance />} />
-                <Route path="/roles" element={<Roles />} />
-                <Route path="/settings" element={<Settings />} />
-                <Route path="/payments" element={<Payments />} />
-                <Route path="/reports" element={<Reports />} />
-              </Routes>
-            </div>
-          </main>
-        </div>
-        <AdminLoginModal />
-      </Router>
+      <AdminShell />
     </AdminAuthProvider>
   );
 }

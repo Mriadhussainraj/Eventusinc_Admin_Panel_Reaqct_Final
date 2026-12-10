@@ -34,8 +34,8 @@ const SettingsPage = () => {
   const [complianceNotif, setComplianceNotif] = useState(true);
   const [onboardingNotif, setOnboardingNotif] = useState(true);
   const [twoFactorAuth, setTwoFactorAuth] = useState(true);
-  const [lastChangedLabel, setLastChangedLabel] = useState('Last changed 15 days ago');
-  const [activeSessionsCount, setActiveSessionsCount] = useState(3);
+  const [lastChangedLabel, setLastChangedLabel] = useState('Not changed yet');
+  const [activeSessionsCount, setActiveSessionsCount] = useState(0);
 
   const [paymentConfig, setPaymentConfig] = useState({ platformFeePercent: 5.0, instantPayoutFeePercent: 1.5, minPayoutAmount: 50, payoutSchedule: 'Weekly' });
   const [fleetConfig, setFleetConfig] = useState({ maxTruckAgeYears: 12, serviceIntervalMiles: 15000, minFuelAlertPercent: 25, requireDailyInspection: true });

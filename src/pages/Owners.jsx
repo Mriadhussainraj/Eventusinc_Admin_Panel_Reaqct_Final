@@ -9,15 +9,6 @@ import adminApi from '../services/adminApi';
 import { useAdminAuth } from '../context/adminAuthState';
 import './Owners.css';
 
-const DEFAULT_OPERATORS = [
-  { init: 'MR', slug: 'mr', name: 'Michael Rodriguez', company: 'Rodriguez Transport LLC', loc: 'Dallas, TX', email: 'michael.r@trucking.com', phone: '+1 (555) 234-5678', drivers: 3, completed: 145, loads: 2, rev: '$187,450', rating: 4.9, status: 'Active', last: '2024-02-18 09:30 AM', payout: 'Current' },
-  { init: 'SM', slug: 'sm', name: 'Sarah Mitchell', company: 'FastHaul Logistics', loc: 'Atlanta, GA', email: 'sarah.m@fasthaul.com', phone: '+1 (555) 876-5432', drivers: 5, completed: 223, loads: 4, rev: '$298,320', rating: 4.8, status: 'Active', last: '2024-02-18 10:15 AM', payout: 'Current' },
-  { init: 'DC', slug: 'dc', name: 'David Chen', company: 'Prime Fleet Services', loc: 'Los Angeles, CA', email: 'david.chen@primefleet.com', phone: '+1 (555) 345-6789', drivers: 8, completed: 412, loads: 6, rev: '$534,890', rating: 4.7, status: 'Active', last: '2024-02-18 08:45 AM', payout: 'Current' },
-  { init: 'JW', slug: 'jw', name: 'Jennifer Williams', company: 'Swift Cargo Inc', loc: 'Phoenix, AZ', email: 'jwilliams@swiftcargo.com', phone: '+1 (555) 654-3210', drivers: 2, completed: 88, loads: 1, rev: '$112,340', rating: 4.6, status: 'Pending Verification', last: '2024-02-17 04:20 PM', payout: 'Pending Setup' },
-  { init: 'RT', slug: 'rt', name: 'Robert Thompson', company: 'TruckPro Solutions', loc: 'Chicago, IL', email: 'robert@truckpro.com', phone: '+1 (555) 789-0123', drivers: 6, completed: 367, loads: 5, rev: '$445,670', rating: 4.9, status: 'Active', last: '2024-02-18 11:00 AM', payout: 'Current' },
-  { init: 'MG', slug: 'mg', name: 'Maria Garcia', company: 'Reliable Haul Co', loc: 'Houston, TX', email: 'mgarcia@reliablehaul.com', phone: '+1 (555) 432-1098', drivers: 1, completed: 34, loads: 0, rev: '$42,180', rating: 4.5, status: 'Suspended', last: '2024-02-15 02:30 PM', payout: 'On Hold' }
-];
-
 const STATUSES = ['All Status', 'Active', 'Pending Verification', 'Suspended', 'Inactive'];
 
 const Owners = () => {
@@ -26,12 +17,12 @@ const Owners = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('All Status');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [operators, setOperators] = useState(DEFAULT_OPERATORS);
+  const [operators, setOperators] = useState([]);
   const [summaryCounts, setSummaryCounts] = useState({
-    totalOperators: 6,
-    activeNow: 4,
-    totalDrivers: 25,
-    activeLoads: 18,
+    totalOperators: 0,
+    activeNow: 0,
+    totalDrivers: 0,
+    activeLoads: 0,
   });
 
   useEffect(() => {
@@ -52,9 +43,9 @@ const Owners = () => {
 
   const summary = [
     { label: 'Total Operators', value: String(summaryCounts.totalOperators ?? operators.length), icon: <Shield size={22} />, styleClass: 'icon-blue' },
-    { label: 'Active Now', value: String(summaryCounts.activeNow ?? 4), icon: <CheckCircle2 size={22} />, styleClass: 'icon-green' },
-    { label: 'Total Drivers', value: String(summaryCounts.totalDrivers ?? 25), icon: <Truck size={22} />, styleClass: 'icon-gold' },
-    { label: 'Active Loads', value: String(summaryCounts.activeLoads ?? 18), icon: <Package size={22} />, styleClass: 'icon-purple' }
+    { label: 'Active Now', value: String(summaryCounts.activeNow ?? 0), icon: <CheckCircle2 size={22} />, styleClass: 'icon-green' },
+    { label: 'Total Drivers', value: String(summaryCounts.totalDrivers ?? 0), icon: <Truck size={22} />, styleClass: 'icon-gold' },
+    { label: 'Active Loads', value: String(summaryCounts.activeLoads ?? 0), icon: <Package size={22} />, styleClass: 'icon-purple' }
   ];
 
   const getPayoutStyle = (payout) => {
@@ -156,7 +147,12 @@ const Owners = () => {
         </div>
 
         <div className="owners-rows">
-          {filteredOperators.map((op, i) => (
+          {filteredOperators.length === 0 ? (
+            <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#94A3B8', fontSize: '0.92rem' }}>
+              No owner operators found
+            </div>
+          ) : (
+            filteredOperators.map((op, i) => (
             <div key={op._id || op.id || i} className="owners-grid owners-row">
               <div className="op-cell">
                 <div className="op-avatar">{op.init}</div>
@@ -167,7 +163,7 @@ const Owners = () => {
                   </div>
                   <span className="op-company">{op.company}</span>
                   <div className="op-location">
-                    <MapPin size={10} /> {op.loc}
+                    <MapPin size={10} /> {op.loc || '-'}
                   </div>
                 </div>
               </div>
@@ -177,7 +173,7 @@ const Owners = () => {
                   <Mail size={14} /> {op.email}
                 </div>
                 <div className="contact-row">
-                  <Phone size={14} /> {op.phone}
+                  <Phone size={14} /> {op.phone || '-'}
                 </div>
               </div>
               
@@ -220,7 +216,8 @@ const Owners = () => {
                 </button>
               </div>
             </div>
-          ))}
+            ))
+          )}
         </div>
       </div>
     </div>

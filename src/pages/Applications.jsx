@@ -10,78 +10,9 @@ import adminApi from '../services/adminApi';
 import { useAdminAuth } from '../context/adminAuthState';
 import './Applications.css';
 
-const initialApplications = [
-  {
-    id: 1, applicationCode: 'APP-001', init: 'JP', cls: 'jp', name: 'James Patterson', status: 'Pending Review', type: 'Owner Operator', company: 'Patterson Freight Solutions', 
-    date: '2024-02-15', loc: 'Denver, CO', email: 'james.p@newfleet.com', phone: '+1 (555) 123-4567',
-    exp: '8 years', drivers: 4, trucks: 4, cdl: 'CDL-CO-8765432',
-    docs: [
-      { name: 'Cdl', verified: true },
-      { name: 'Insurance', verified: true },
-      { name: 'Business License', verified: true },
-      { name: 'Vehicle Registration', verified: true },
-      { name: 'W9', verified: true }
-    ],
-    notes: 'Highly experienced operator with clean record.'
-  },
-  {
-    id: 2, applicationCode: 'APP-002', init: 'LA', cls: 'la', name: 'Lisa Anderson', status: 'Pending Documents', type: 'Owner Operator', company: 'QuickHaul Express', 
-    date: '2024-02-14', loc: 'Miami, FL', email: 'landerson@quickhaul.net', phone: '+1 (555) 234-5678',
-    exp: '5 years', drivers: 2, trucks: 2, cdl: 'CDL-FL-5432109',
-    docs: [
-      { name: 'Cdl', verified: true },
-      { name: 'Insurance', verified: true },
-      { name: 'Business License', verified: false },
-      { name: 'Vehicle Registration', verified: true },
-      { name: 'W9', verified: false }
-    ],
-    notes: 'Missing business license and W9 form.'
-  },
-  {
-    id: 3, applicationCode: 'APP-003', init: 'MJ', cls: 'mj', name: 'Marcus Johnson', status: 'Pending Review', type: 'Driver', company: 'Reliable Roads Inc', 
-    date: '2024-02-16', loc: 'Seattle, WA', email: 'mjohnson@reliableroads.com', phone: '+1 (555) 345-6789',
-    exp: '12 years', drivers: null, trucks: null, cdl: 'CDL-WA-3456789',
-    docs: [
-      { name: 'Cdl', verified: true },
-      { name: 'Insurance', verified: false },
-      { name: 'Business License', verified: false },
-      { name: 'Vehicle Registration', verified: false },
-      { name: 'W9', verified: true }
-    ],
-    notes: 'Experienced driver looking for owner operator partnership.'
-  },
-  {
-    id: 4, applicationCode: 'APP-004', init: 'RF', cls: 'rf', name: 'Rachel Foster', status: 'Approved', type: 'Owner Operator', company: 'Prime Logistics Group', 
-    date: '2024-02-12', loc: 'Nashville, TN', email: 'rfoster@primelogistics.com', phone: '+1 (555) 456-7890',
-    exp: '10 years', drivers: 6, trucks: 6, cdl: 'CDL-TN-6789012',
-    docs: [
-      { name: 'Cdl', verified: true },
-      { name: 'Insurance', verified: true },
-      { name: 'Business License', verified: true },
-      { name: 'Vehicle Registration', verified: true },
-      { name: 'W9', verified: true }
-    ],
-    notes: 'Approved - excellent credentials and references.'
-  },
-  {
-    id: 5, applicationCode: 'APP-005', init: 'KM', cls: 'km', name: 'Kevin Martinez', status: 'Rejected', type: 'Owner Operator', company: 'Star Transport LLC', 
-    date: '2024-02-08', loc: 'San Antonio, TX', email: 'kmartinez@startransport.com', phone: '+1 (555) 567-8901',
-    exp: '4 years', drivers: 3, trucks: 3, cdl: 'CDL-TX-7890123',
-    docs: [
-      { name: 'Cdl', verified: true },
-      { name: 'Insurance', verified: false },
-      { name: 'Business License', verified: true },
-      { name: 'Vehicle Registration', verified: true },
-      { name: 'W9', verified: true }
-    ],
-    notes: 'Insurance documentation did not meet requirements.',
-    rejectionReason: 'Incomplete Insurance documentation'
-  }
-];
-
 const Applications = () => {
   const { isAuthenticated } = useAdminAuth();
-  const [apps, setApps] = useState(initialApplications);
+  const [apps, setApps] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All Status');
   const [typeFilter, setTypeFilter] = useState('All Types');
@@ -268,101 +199,107 @@ const Applications = () => {
 
       {/* Application Cards */}
       <div className="applications-list">
-        {filteredApps.map(app => (
-          <div className="application-card" key={app.id || app.applicationCode}>
-            {/* Header */}
-            <div className="app-card-header">
-              <div className="app-profile-box">
-                <div className={`app-avatar ${app.cls}`}>{app.init}</div>
-                <div className="app-details-col">
-                  <div className="app-name-row">
-                    <span className="app-name">{app.name}</span>
-                    <StatusBadge status={app.status}>{app.status}</StatusBadge>
-                  </div>
-                  <div className="app-meta-row">
-                    <span className="app-meta-item"><Briefcase size={13} /> {app.type}</span>
-                    <span className="app-meta-item"><Truck size={13} /> {app.company}</span>
-                    <span className="app-meta-item"><Calendar size={13} /> Applied {app.date}</span>
-                  </div>
-                  <div className="app-meta-row">
-                    <span className="app-meta-item"><MapPin size={13} /> {app.loc}</span>
-                    <span className="app-meta-item"><Mail size={13} /> {app.email}</span>
-                    <span className="app-meta-item"><Phone size={13} /> {app.phone}</span>
-                  </div>
-                </div>
-              </div>
-              <div className="app-actions">
-                {app.status === 'Pending Review' && (
-                  <>
-                    <button className="btn-approve" onClick={() => handleApprove(app)}>Approve</button>
-                    <button className="btn-reject" onClick={() => handleReject(app)}>Reject</button>
-                  </>
-                )}
-                {app.status === 'Pending Documents' && (
-                  <button className="btn-request" onClick={() => handleRequestDocs(app)}>
-                    <FileText size={14} /> Request Documents
-                  </button>
-                )}
-                {(app.status === 'Approved' || app.status === 'Rejected') && (
-                  <button className="btn-outline" onClick={() => handleReevaluate(app)}>
-                    <RotateCcw size={14} /> Re-evaluate
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Metrics */}
-            <div className="app-metrics-grid">
-              <div className="app-metric-item">
-                <span className="app-metric-label">Experience</span>
-                <span className="app-metric-val">{app.exp}</span>
-              </div>
-              {app.drivers !== null && (
-                <div className="app-metric-item">
-                  <span className="app-metric-label">Drivers</span>
-                  <span className="app-metric-val"><User size={14} color="#3B82F6" /> {app.drivers}</span>
-                </div>
-              )}
-              {app.trucks !== null && (
-                <div className="app-metric-item">
-                  <span className="app-metric-label">Trucks</span>
-                  <span className="app-metric-val"><Truck size={14} color="#F97316" /> {app.trucks}</span>
-                </div>
-              )}
-              <div className="app-metric-item">
-                <span className="app-metric-label">CDL Number</span>
-                <span className="app-metric-val">{app.cdl}</span>
-              </div>
-            </div>
-
-            {/* Documents */}
-            <div className="app-docs-section">
-              <span className="app-section-label">Required Documents</span>
-              <div className="app-docs-list">
-                {app.docs.map((doc, idx) => (
-                  <div key={idx} className={`doc-pill ${doc.verified ? 'doc-verified' : 'doc-missing'}`}>
-                    {doc.verified ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
-                    {doc.name}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Notes */}
-            <div className="app-text-block">
-              <span className="app-section-label">Notes</span>
-              <div className="text-block-content">{app.notes}</div>
-            </div>
-
-            {/* Rejection */}
-            {app.rejectionReason && (
-              <div className="rejection-reason">
-                <div className="rejection-title">Rejection Reason</div>
-                <div className="rejection-text">{app.rejectionReason}</div>
-              </div>
-            )}
+        {filteredApps.length === 0 ? (
+          <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#94A3B8', fontSize: '0.92rem', background: '#FFFFFF', borderRadius: '16px' }}>
+            No onboarding applications found
           </div>
-        ))}
+        ) : (
+          filteredApps.map(app => (
+            <div className="application-card" key={app.id || app.applicationCode}>
+              {/* Header */}
+              <div className="app-card-header">
+                <div className="app-profile-box">
+                  <div className={`app-avatar ${app.cls}`}>{app.init}</div>
+                  <div className="app-details-col">
+                    <div className="app-name-row">
+                      <span className="app-name">{app.name}</span>
+                      <StatusBadge status={app.status}>{app.status}</StatusBadge>
+                    </div>
+                    <div className="app-meta-row">
+                      <span className="app-meta-item"><Briefcase size={13} /> {app.type}</span>
+                      <span className="app-meta-item"><Truck size={13} /> {app.company}</span>
+                      <span className="app-meta-item"><Calendar size={13} /> Applied {app.date}</span>
+                    </div>
+                    <div className="app-meta-row">
+                      <span className="app-meta-item"><MapPin size={13} /> {app.loc}</span>
+                      <span className="app-meta-item"><Mail size={13} /> {app.email}</span>
+                      <span className="app-meta-item"><Phone size={13} /> {app.phone}</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="app-actions">
+                  {app.status === 'Pending Review' && (
+                    <>
+                      <button className="btn-approve" onClick={() => handleApprove(app)}>Approve</button>
+                      <button className="btn-reject" onClick={() => handleReject(app)}>Reject</button>
+                    </>
+                  )}
+                  {app.status === 'Pending Documents' && (
+                    <button className="btn-request" onClick={() => handleRequestDocs(app)}>
+                      <FileText size={14} /> Request Documents
+                    </button>
+                  )}
+                  {(app.status === 'Approved' || app.status === 'Rejected') && (
+                    <button className="btn-outline" onClick={() => handleReevaluate(app)}>
+                      <RotateCcw size={14} /> Re-evaluate
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Metrics */}
+              <div className="app-metrics-grid">
+                <div className="app-metric-item">
+                  <span className="app-metric-label">Experience</span>
+                  <span className="app-metric-val">{app.exp}</span>
+                </div>
+                {app.drivers !== null && (
+                  <div className="app-metric-item">
+                    <span className="app-metric-label">Drivers</span>
+                    <span className="app-metric-val"><User size={14} color="#3B82F6" /> {app.drivers}</span>
+                  </div>
+                )}
+                {app.trucks !== null && (
+                  <div className="app-metric-item">
+                    <span className="app-metric-label">Trucks</span>
+                    <span className="app-metric-val"><Truck size={14} color="#F97316" /> {app.trucks}</span>
+                  </div>
+                )}
+                <div className="app-metric-item">
+                  <span className="app-metric-label">CDL Number</span>
+                  <span className="app-metric-val">{app.cdl}</span>
+                </div>
+              </div>
+
+              {/* Documents */}
+              <div className="app-docs-section">
+                <span className="app-section-label">Required Documents</span>
+                <div className="app-docs-list">
+                  {app.docs.map((doc, idx) => (
+                    <div key={idx} className={`doc-pill ${doc.verified ? 'doc-verified' : 'doc-missing'}`}>
+                      {doc.verified ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
+                      {doc.name}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Notes */}
+              <div className="app-text-block">
+                <span className="app-section-label">Notes</span>
+                <div className="text-block-content">{app.notes}</div>
+              </div>
+
+              {/* Rejection */}
+              {app.rejectionReason && (
+                <div className="rejection-reason">
+                  <div className="rejection-title">Rejection Reason</div>
+                  <div className="rejection-text">{app.rejectionReason}</div>
+                </div>
+              )}
+            </div>
+          ))
+        )}
       </div>
     </div>
   );

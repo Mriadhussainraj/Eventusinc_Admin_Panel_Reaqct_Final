@@ -13,95 +13,7 @@ import adminApi from '../services/adminApi';
 import { useAdminAuth } from '../context/adminAuthState';
 import './Payments.css';
 
-/* ─── Chart datasets per period (fallback) ─── */
-const chartDatasets = {
-  'Last 30 Days': [
-    { name: 'Week 1', payout: 38000 },
-    { name: 'Week 2', payout: 42000 },
-    { name: 'Week 3', payout: 35000 },
-    { name: 'Week 4', payout: 48000 },
-    { name: 'Week 5', payout: 50000 },
-    { name: 'Week 6', payout: 58000 },
-  ],
-  'Last 60 Days': [
-    { name: 'Week 1', payout: 28000 },
-    { name: 'Week 2', payout: 32000 },
-    { name: 'Week 3', payout: 30000 },
-    { name: 'Week 4', payout: 36000 },
-    { name: 'Week 5', payout: 38000 },
-    { name: 'Week 6', payout: 42000 },
-    { name: 'Week 7', payout: 45000 },
-    { name: 'Week 8', payout: 50000 },
-    { name: 'Week 9', payout: 48000 },
-    { name: 'Week 10', payout: 58000 },
-  ],
-  'Last 90 Days': [
-    { name: 'Wk 1', payout: 18000 },
-    { name: 'Wk 2', payout: 22000 },
-    { name: 'Wk 3', payout: 25000 },
-    { name: 'Wk 4', payout: 20000 },
-    { name: 'Wk 5', payout: 28000 },
-    { name: 'Wk 6', payout: 33000 },
-    { name: 'Wk 7', payout: 30000 },
-    { name: 'Wk 8', payout: 36000 },
-    { name: 'Wk 9', payout: 38000 },
-    { name: 'Wk 10', payout: 42000 },
-    { name: 'Wk 11', payout: 45000 },
-    { name: 'Wk 12', payout: 58000 },
-  ],
-};
-
-const initialPayouts = [
-  {
-    id: 'PAY-1001', sub: 'po_3OxxxxxxxxxxA',
-    operator: 'Michael Rodriguez', init: 'MR', color: '#C5973E',
-    period: 'Feb 8-14, 2024', loads: 3, amount: 4850.00,
-    status: 'Completed', date: '2024-02-15',
-    eta: 'Delivered', etaDate: '2024-02-15',
-    route: 'Los Angeles → Phoenix', truckId: 'TRK-042',
-  },
-  {
-    id: 'PAY-1002', sub: 'po_3OxxxxxxxxxxB',
-    operator: 'Sarah Mitchell', init: 'SM', color: '#10B981',
-    period: 'Feb 8-14, 2024', loads: 5, amount: 6420.00,
-    status: 'Completed', date: '2024-02-15',
-    eta: 'Delivered', etaDate: '2024-02-15',
-    route: 'Houston → Dallas', truckId: 'TRK-017',
-  },
-  {
-    id: 'PAY-1003', sub: 'po_3OxxxxxxxxxxC',
-    operator: 'David Chen', init: 'DC', color: '#6366F1',
-    period: 'Feb 9-15, 2024', loads: 7, amount: 8910.00,
-    status: 'Pending', date: '2024-02-16',
-    eta: 'Feb 18, 6:00 PM', etaDate: '2024-02-18',
-    route: 'Chicago → Detroit', truckId: 'TRK-088',
-  },
-  {
-    id: 'PAY-1004', sub: 'po_3OxxxxxxxxxxD',
-    operator: 'Jennifer Williams', init: 'JW', color: '#8B5CF6',
-    period: 'Feb 9-15, 2024', loads: 2, amount: 2340.00,
-    status: 'Pending', date: '2024-02-16',
-    eta: 'Feb 19, 2:00 PM', etaDate: '2024-02-19',
-    route: 'Seattle → Portland', truckId: 'TRK-031',
-  },
-  {
-    id: 'PAY-1005', sub: 'po_3OxxxxxxxxxxE',
-    operator: 'Robert Thompson', init: 'RT', color: '#F59E0B',
-    period: 'Feb 10-16, 2024', loads: 6, amount: 7230.00,
-    status: 'Processing', date: '2024-02-17',
-    eta: 'Feb 17, 10:00 PM', etaDate: '2024-02-17',
-    route: 'New York → Boston', truckId: 'TRK-065',
-  },
-  {
-    id: 'PAY-1006', sub: 'po_3OxxxxxxxxxxF',
-    operator: 'Maria Garcia', init: 'MG', color: '#EF4444',
-    period: 'Feb 6-12, 2024', loads: 1, amount: 1580.00,
-    status: 'Failed', failNote: 'Invalid bank account information', date: '2024-02-13',
-    eta: 'N/A', etaDate: null,
-    route: 'Miami → Orlando', truckId: 'TRK-009',
-  },
-];
-
+/* ─── Custom Tooltip ─── */
 /* ─── Animated counter hook ─── */
 function useCountUp(target, duration = 1200, prefix = '', decimals = 0) {
   const [val, setVal] = useState(0);
@@ -289,6 +201,13 @@ function DetailModal({ payout, onClose, onAction }) {
   );
 }
 
+const EMPTY_STATS = {
+  totalPayouts: { amount: 0, changeLabel: '0 transactions' },
+  completed: { amount: 0, sub: '0 transactions' },
+  pending: { amount: 0, sub: '0 transactions' },
+  failed: { count: 0, sub: 'No failed payouts' },
+};
+
 /* ─── Main Component ─── */
 const Payments = () => {
   const { isAuthenticated } = useAdminAuth();
@@ -297,14 +216,9 @@ const Payments = () => {
   const [chartPeriod, setChartPeriod] = useState('Last 30 Days');
   const [chartKey, setChartKey] = useState(0);
   const [selectedPayout, setSelectedPayout] = useState(null);
-  const [payouts, setPayouts] = useState(initialPayouts);
-  const [stats, setStats] = useState({
-    totalPayouts: { amount: 31330, changeLabel: '+12.5% vs last week' },
-    completed: { amount: 11270, sub: '2 transactions' },
-    pending: { amount: 18480, sub: '3 transactions' },
-    failed: { count: 1, sub: 'Requires attention' },
-  });
-  const [chartData, setChartData] = useState(chartDatasets['Last 30 Days']);
+  const [payouts, setPayouts] = useState([]);
+  const [stats, setStats] = useState(EMPTY_STATS);
+  const [chartData, setChartData] = useState([]);
   const [feedback, setFeedback] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
 
@@ -329,7 +243,7 @@ const Payments = () => {
     };
   }, [isAuthenticated, chartPeriod, searchTerm, statusFilter, reloadTick]);
 
-  const activeChartData = isAuthenticated ? chartData : chartDatasets[chartPeriod] || chartData;
+  const activeChartData = chartData;
 
   const handlePeriodChange = (e) => {
     setChartPeriod(e.target.value);
@@ -410,26 +324,26 @@ const Payments = () => {
         <StatCard
           label="Total Payouts" iconClass="icon-blue-pay"
           icon={<DollarSign size={16} />}
-          valueRaw={stats.totalPayouts?.amount ?? 31330} valueSuffix="$"
-          isChange={stats.totalPayouts?.changeLabel || '+12.5% vs last week'}
+          valueRaw={stats.totalPayouts?.amount ?? 0} valueSuffix="$"
+          isChange={stats.totalPayouts?.changeLabel || '0 transactions'}
         />
         <StatCard
           label="Completed" iconClass="icon-green-pay"
           icon={<CheckCircle2 size={16} />}
-          valueRaw={stats.completed?.amount ?? 11270} valueSuffix="$"
-          sub={stats.completed?.sub || '2 transactions'}
+          valueRaw={stats.completed?.amount ?? 0} valueSuffix="$"
+          sub={stats.completed?.sub || '0 transactions'}
         />
         <StatCard
           label="Pending" iconClass="icon-orange-pay"
           icon={<Clock size={16} />}
-          valueRaw={stats.pending?.amount ?? 18480} valueSuffix="$"
-          sub={stats.pending?.sub || '3 transactions'}
+          valueRaw={stats.pending?.amount ?? 0} valueSuffix="$"
+          sub={stats.pending?.sub || '0 transactions'}
         />
         <StatCard
           label="Failed" iconClass="icon-red-pay"
           icon={<AlertTriangle size={16} />}
-          valueRaw={stats.failed?.count ?? 1}
-          sub={stats.failed?.sub || 'Requires attention'}
+          valueRaw={stats.failed?.count ?? 0}
+          sub={stats.failed?.sub || 'No failed payouts'}
         />
       </div>
 
@@ -446,45 +360,50 @@ const Payments = () => {
 
         {/* Animated chart – key forces full re-mount when period changes */}
         <div className="pay-chart-animate-wrapper" key={chartKey}>
-          <ResponsiveContainer width="100%" height={290}>
-            <AreaChart data={activeChartData} margin={{ top: 10, right: 20, left: 10, bottom: 5 }}>
-              <defs>
-                <linearGradient id="payGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.14} />
-                  <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={true} />
-              <XAxis
-                dataKey="name"
-                axisLine={false}
-                tickLine={false}
-                tick={{ fill: '#64748B', fontSize: 12 }}
-                dy={10}
-              />
-              <YAxis
-                axisLine={false}
-                tickLine={false}
-                tick={{ fill: '#64748B', fontSize: 12 }}
-                tickFormatter={(v) => `$${v / 1000}k`}
-                domain={[0, 60000]}
-                ticks={[0, 15000, 30000, 45000, 60000]}
-              />
-              <Tooltip content={<CustomTooltip />} />
-              <Area
-                type="monotone"
-                dataKey="payout"
-                stroke="#3B82F6"
-                strokeWidth={2.5}
-                fill="url(#payGrad)"
-                dot={{ r: 4, fill: '#3B82F6', stroke: '#fff', strokeWidth: 2 }}
-                activeDot={{ r: 7, fill: '#3B82F6', stroke: '#fff', strokeWidth: 2.5 }}
-                isAnimationActive={true}
-                animationDuration={1400}
-                animationEasing="ease-out"
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+          {activeChartData.length === 0 ? (
+            <div style={{ height: '290px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94A3B8', fontSize: '0.92rem' }}>
+              No payout trend data yet
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height={290}>
+              <AreaChart data={activeChartData} margin={{ top: 10, right: 20, left: 10, bottom: 5 }}>
+                <defs>
+                  <linearGradient id="payGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.14} />
+                    <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={true} />
+                <XAxis
+                  dataKey="name"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: '#64748B', fontSize: 12 }}
+                  dy={10}
+                />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: '#64748B', fontSize: 12 }}
+                  tickFormatter={(v) => `$${v >= 1000 ? `${(v / 1000).toFixed(1).replace(/\.0$/, '')}k` : v}`}
+                  domain={[0, 'auto']}
+                />
+                <Tooltip content={<CustomTooltip />} />
+                <Area
+                  type="monotone"
+                  dataKey="payout"
+                  stroke="#3B82F6"
+                  strokeWidth={2.5}
+                  fill="url(#payGrad)"
+                  dot={{ r: 4, fill: '#3B82F6', stroke: '#fff', strokeWidth: 2 }}
+                  activeDot={{ r: 7, fill: '#3B82F6', stroke: '#fff', strokeWidth: 2.5 }}
+                  isAnimationActive={true}
+                  animationDuration={1400}
+                  animationEasing="ease-out"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          )}
         </div>
       </div>
 
@@ -526,52 +445,58 @@ const Payments = () => {
         </div>
 
         <div className="pay-rows">
-          {filteredPayouts.map((p) => (
-            <div key={p.id} className="pay-grid pay-row">
-              <div className="pay-id-cell">
-                <span className="pay-id-main">{p.id}</span>
-                <span className="pay-id-sub">{p.sub}</span>
-              </div>
-
-              <div className="pay-op-cell">
-                <div className="pay-avatar" style={{ backgroundColor: p.color }}>{p.init}</div>
-                <span className="pay-op-name">{p.operator}</span>
-              </div>
-
-              <div className="pay-period-cell">
-                <Calendar size={14} color="#94A3B8" />
-                <span>{p.period}</span>
-              </div>
-
-              <div className="pay-loads-cell">{p.loads} loads</div>
-
-              <div className="pay-amount-cell">
-                ${p.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-              </div>
-
-              <div className="pay-status-cell">
-                <span className={`pay-status-badge pay-badge-${p.status.toLowerCase()}`}>
-                  {getStatusIcon(p.status)}
-                  {p.status}
-                </span>
-                {p.failNote && <span className="pay-fail-note">{p.failNote}</span>}
-              </div>
-
-              <div className="pay-eta-cell">
-                <span className={`pay-eta-main ${getEtaClass(p.status)}`}>{p.eta}</span>
-                <span className="pay-eta-date">{p.date}</span>
-              </div>
-
-              <div className="pay-actions-cell">
-                <button className="pay-action-icon" title="View Details" onClick={() => setSelectedPayout(p)}>
-                  <Eye size={16} />
-                </button>
-                <button className="pay-action-icon" title="View in Stripe" onClick={() => window.open('https://dashboard.stripe.com', '_blank')}>
-                  <ExternalLink size={16} />
-                </button>
-              </div>
+          {filteredPayouts.length === 0 ? (
+            <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#94A3B8', fontSize: '0.92rem' }}>
+              No payouts found
             </div>
-          ))}
+          ) : (
+            filteredPayouts.map((p) => (
+              <div key={p.id} className="pay-grid pay-row">
+                <div className="pay-id-cell">
+                  <span className="pay-id-main">{p.id}</span>
+                  <span className="pay-id-sub">{p.sub}</span>
+                </div>
+
+                <div className="pay-op-cell">
+                  <div className="pay-avatar" style={{ backgroundColor: p.color }}>{p.init}</div>
+                  <span className="pay-op-name">{p.operator}</span>
+                </div>
+
+                <div className="pay-period-cell">
+                  <Calendar size={14} color="#94A3B8" />
+                  <span>{p.period}</span>
+                </div>
+
+                <div className="pay-loads-cell">{p.loads} loads</div>
+
+                <div className="pay-amount-cell">
+                  ${p.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                </div>
+
+                <div className="pay-status-cell">
+                  <span className={`pay-status-badge pay-badge-${p.status.toLowerCase()}`}>
+                    {getStatusIcon(p.status)}
+                    {p.status}
+                  </span>
+                  {p.failNote && <span className="pay-fail-note">{p.failNote}</span>}
+                </div>
+
+                <div className="pay-eta-cell">
+                  <span className={`pay-eta-main ${getEtaClass(p.status)}`}>{p.eta}</span>
+                  <span className="pay-eta-date">{p.date}</span>
+                </div>
+
+                <div className="pay-actions-cell">
+                  <button className="pay-action-icon" title="View Details" onClick={() => setSelectedPayout(p)}>
+                    <Eye size={16} />
+                  </button>
+                  <button className="pay-action-icon" title="View in Stripe" onClick={() => window.open('https://dashboard.stripe.com', '_blank')}>
+                    <ExternalLink size={16} />
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
 

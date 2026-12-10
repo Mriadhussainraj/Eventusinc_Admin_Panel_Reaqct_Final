@@ -5,18 +5,10 @@ import adminApi from '../services/adminApi';
 import { useAdminAuth } from '../context/adminAuthState';
 import './Fleet.css';
 
-const DEFAULT_VEHICLES = [
-  { id: 'TRK-1001', driver: 'Marcus Johnson', status: 'Active', location: 'Lubbock, TX', mileage: '117,378 mi', fuel: 48, serviceDist: '1267', healthy: false },
-  { id: 'TRK-1002', driver: 'David Kim', status: 'Active', location: 'Houston, TX', mileage: '88,723 mi', fuel: 53, serviceDist: '3278', healthy: true },
-  { id: 'TRK-1003', driver: 'Carlos Rivera', status: 'Idle', location: 'Oklahoma City, OK', mileage: '109,663 mi', fuel: 61, serviceDist: '2151', healthy: false },
-  { id: 'TRK-1004', driver: 'James Wilson', status: 'Parked', location: 'Dallas, TX', mileage: '192,953 mi', fuel: 49, serviceDist: '2858', healthy: true },
-  { id: 'TRK-1005', driver: 'Alex Thompson', status: 'Parked', location: 'Austin, TX', mileage: '180,415 mi', fuel: 77, serviceDist: '3069', healthy: false },
-];
-
 const Fleet = () => {
   const { isAuthenticated } = useAdminAuth();
-  const [vehicles, setVehicles] = useState(DEFAULT_VEHICLES);
-  const [summary, setSummary] = useState({ totalTrucks: 5, active: 2, avgFuel: '58%', needsAttention: 3 });
+  const [vehicles, setVehicles] = useState([]);
+  const [summary, setSummary] = useState({ totalTrucks: 0, active: 0, avgFuel: '0%', needsAttention: 0 });
   const [editingVehicle, setEditingVehicle] = useState(null);
   const [feedback, setFeedback] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
@@ -61,9 +53,9 @@ const Fleet = () => {
 
   const summaryCards = [
     { icon: <Truck size={24} color="#3B82F6" strokeWidth={2} />, value: String(summary.totalTrucks ?? vehicles.length), label: 'Total Trucks' },
-    { icon: <CheckCircle2 size={24} color="#10B981" strokeWidth={2} />, value: String(summary.active ?? 2), label: 'Active' },
-    { icon: <Fuel size={24} color="#C5973E" strokeWidth={2} />, value: summary.avgFuel || '58%', label: 'Avg Fuel' },
-    { icon: <AlertTriangle size={24} color="#F59E0B" strokeWidth={2} />, value: String(summary.needsAttention ?? 3), label: 'Needs Attention' }
+    { icon: <CheckCircle2 size={24} color="#10B981" strokeWidth={2} />, value: String(summary.active ?? 0), label: 'Active' },
+    { icon: <Fuel size={24} color="#C5973E" strokeWidth={2} />, value: summary.avgFuel || '0%', label: 'Avg Fuel' },
+    { icon: <AlertTriangle size={24} color="#F59E0B" strokeWidth={2} />, value: String(summary.needsAttention ?? 0), label: 'Needs Attention' }
   ];
 
   return (
@@ -94,7 +86,12 @@ const Fleet = () => {
 
         {/* Vehicles Fleet Grid */}
         <div className="vehicles-grid">
-          {vehicles.map((v, i) => (
+          {vehicles.length === 0 ? (
+            <div style={{ gridColumn: '1 / -1', padding: '2.5rem 1rem', textAlign: 'center', color: '#94A3B8', fontSize: '0.92rem', background: '#FFFFFF', borderRadius: '16px' }}>
+              No vehicles in fleet
+            </div>
+          ) : (
+            vehicles.map((v, i) => (
             <div
               key={v._id || v.id || i}
               className="vehicle-card"
@@ -162,7 +159,8 @@ const Fleet = () => {
               </div>
 
             </div>
-          ))}
+            ))
+          )}
         </div>
       </div>
 

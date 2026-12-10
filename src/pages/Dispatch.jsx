@@ -5,17 +5,6 @@ import adminApi from '../services/adminApi';
 import { useAdminAuth } from '../context/adminAuthState';
 import './Dispatch.css';
 
-const DEFAULT_LOADS = [
-  { id: 'LD-001', origin: 'Dallas, TX', dest: 'Denver, CO', rate: '$2,075', distance: '847 mi', equip: 'Dry Van', driver: 'Marcus Johnson', status: 'In Transit', driverInitial: 'MJ' },
-  { id: 'LD-002', origin: 'Houston, TX', dest: 'Phoenix, AZ', rate: '$3,250', distance: '1170 mi', equip: 'Flatbed', driver: 'David Kim', status: 'Assigned', driverInitial: 'DK' },
-  { id: 'LD-003', origin: 'Los Angeles, CA', dest: 'Salt Lake City, UT', rate: '$2,890', distance: '1133 mi', equip: 'Reefer', driver: null, status: 'Available' },
-  { id: 'LD-004', origin: 'Chicago, IL', dest: 'Nashville, TN', rate: '$1,450', distance: '491 mi', equip: 'Dry Van', driver: null, status: 'Available' },
-  { id: 'LD-005', origin: 'Atlanta, GA', dest: 'Miami, FL', rate: '$1,680', distance: '667 mi', equip: 'Flatbed', driver: null, status: 'Available' },
-  { id: 'LD-006', origin: 'Memphis, TN', dest: 'St. Louis, MO', rate: '$950', distance: '306 mi', equip: 'Dry Van', driver: 'Marcus Johnson', status: 'Delivered', driverInitial: 'MJ' },
-  { id: 'LD-007', origin: 'San Antonio, TX', dest: 'Oklahoma City, OK', rate: '$1,200', distance: '448 mi', equip: 'Reefer', driver: 'Carlos Rivera', status: 'Delivered', driverInitial: 'CR' },
-  { id: 'LD-008', origin: 'Seattle, WA', dest: 'Portland, OR', rate: '$580', distance: '176 mi', equip: 'Dry Van', driver: null, status: 'Pending' }
-];
-
 const STATUSES = ['All Status', 'Available', 'Assigned', 'In Transit', 'Delivered', 'Pending'];
 
 const Dispatch = () => {
@@ -23,7 +12,7 @@ const Dispatch = () => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState('All Status');
   const [searchQuery, setSearchQuery] = useState('');
-  const [loads, setLoads] = useState(DEFAULT_LOADS);
+  const [loads, setLoads] = useState([]);
   const [assignableDrivers, setAssignableDrivers] = useState([]);
   const [assignModalLoad, setAssignModalLoad] = useState(null);
   const [selectedDriverId, setSelectedDriverId] = useState('');
@@ -172,46 +161,52 @@ const Dispatch = () => {
           </div>
 
           <div className="dispatch-rows">
-            {filteredLoads.map((load, i) => (
-              <div key={load._id || load.id || i} className="dispatch-grid dispatch-row">
-                <div className="load-id">{load.id}</div>
-                <div className="route-cell">
-                  <span className="route-origin">{load.origin}</span>
-                  <span className="route-destination">
-                    <ArrowRight size={12} /> {load.dest}
-                  </span>
-                </div>
-                <div className="rate-cell">{load.rate}</div>
-                <div className="text-gray distance-cell">{load.distance}</div>
-                <div className="text-gray equipment-cell">{load.equip}</div>
-                
-                <div className="driver-cell">
-                  {load.driver ? (
-                    <>
-                      <div className="driver-avatar">{load.driverInitial || load.driver[0]}</div>
-                      <span className="driver-name">{load.driver}</span>
-                    </>
-                  ) : (
-                    <span className="unassigned">Unassigned</span>
-                  )}
-                </div>
-                
-                <div className="status-cell">
-                  <StatusBadge status={load.status}>{load.status}</StatusBadge>
-                </div>
-                
-                <div className="actions-cell">
-                  {!load.driver && (
-                    <button className="action-btn assign" title="Assign Driver" onClick={() => handleOpenAssign(load)}>
-                      <UserPlus size={16} />
-                    </button>
-                  )}
-                  <button className="action-btn view" title="View Details" onClick={() => handleOpenDetails(load)}>
-                    <Eye size={16} />
-                  </button>
-                </div>
+            {filteredLoads.length === 0 ? (
+              <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#94A3B8', fontSize: '0.92rem' }}>
+                No loads found
               </div>
-            ))}
+            ) : (
+              filteredLoads.map((load, i) => (
+                <div key={load._id || load.id || i} className="dispatch-grid dispatch-row">
+                  <div className="load-id">{load.id}</div>
+                  <div className="route-cell">
+                    <span className="route-origin">{load.origin}</span>
+                    <span className="route-destination">
+                      <ArrowRight size={12} /> {load.dest}
+                    </span>
+                  </div>
+                  <div className="rate-cell">{load.rate}</div>
+                  <div className="text-gray distance-cell">{load.distance}</div>
+                  <div className="text-gray equipment-cell">{load.equip}</div>
+                  
+                  <div className="driver-cell">
+                    {load.driver ? (
+                      <>
+                        <div className="driver-avatar">{load.driverInitial || load.driver[0]}</div>
+                        <span className="driver-name">{load.driver}</span>
+                      </>
+                    ) : (
+                      <span className="unassigned">Unassigned</span>
+                    )}
+                  </div>
+                  
+                  <div className="status-cell">
+                    <StatusBadge status={load.status}>{load.status}</StatusBadge>
+                  </div>
+                  
+                  <div className="actions-cell">
+                    {!load.driver && (
+                      <button className="action-btn assign" title="Assign Driver" onClick={() => handleOpenAssign(load)}>
+                        <UserPlus size={16} />
+                      </button>
+                    )}
+                    <button className="action-btn view" title="View Details" onClick={() => handleOpenDetails(load)}>
+                      <Eye size={16} />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>
