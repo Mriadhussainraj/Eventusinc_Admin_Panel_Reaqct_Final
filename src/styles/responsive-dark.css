@@ -3,6 +3,17 @@
    Note: Preserves desktop Light Mode styling 100% intact.
    ========================================================================== */
 
+/* ── Dashboard KPI Badge Tones (Light Mode matches exact original palette) ── */
+.icon-badge.tone-blue { background-color: #EFF6FF; color: #3B82F6; }
+.icon-badge.tone-green { background-color: #ECFDF5; color: #10B981; }
+.icon-badge.tone-orange { background-color: #FFF7ED; color: #F97316; }
+.icon-badge.tone-purple { background-color: #F5F3FF; color: #8B5CF6; }
+
+.alert-card.alert-empty {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+}
+
 /* ── TopBar & Sidebar Drawer Helpers (Desktop defaults) ── */
 .topbar-left {
   display: flex;
@@ -209,6 +220,18 @@
    RESPONSIVE BREAKPOINTS (Tablet & Mobile <= 1024px, <= 768px, <= 640px)
    ========================================================================== */
 
+@media (max-width: 1200px) {
+  .dispatch-table-container {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .dispatch-grid {
+    grid-template-columns: 1fr 2fr 1fr 1fr 1.2fr 1.5fr 1fr 1fr;
+    min-width: 820px;
+  }
+}
+
 @media (max-width: 1024px) {
   /* Collapsible Sidebar Drawer */
   .mobile-menu-btn {
@@ -231,12 +254,13 @@
   .sidebar {
     transform: translateX(-100%);
     transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+    box-shadow: none;
     z-index: 1000;
   }
 
   .sidebar.open {
     transform: translateX(0);
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
   }
 
   .main-content {
@@ -434,7 +458,8 @@
   }
 
   .dispatch-grid {
-    min-width: 680px;
+    grid-template-columns: 1fr 2fr 1fr 1fr 1.2fr 1.5fr 1fr 1fr;
+    min-width: 800px;
   }
 
   .pay-grid {
@@ -973,6 +998,7 @@ body.dark-theme .app-search-box input,
 body.dark-theme .comp-search-box input,
 body.dark-theme .pay-search-box input,
 body.dark-theme .role-search-box input {
+  background-color: transparent;
   color: var(--text-navy);
 }
 
@@ -1053,6 +1079,51 @@ body.dark-theme .btn-signout-large:hover {
 
 body.dark-theme .slider {
   background-color: #334155;
+}
+
+body.dark-theme input:checked + .slider {
+  background-color: #C5973E;
+}
+
+body.dark-theme .main-chart .chart-container {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+body.dark-theme ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+body.dark-theme ::-webkit-scrollbar-track {
+  background: #0F172A;
+}
+
+body.dark-theme ::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 4px;
+}
+
+body.dark-theme .icon-badge.tone-blue {
+  background-color: rgba(59, 130, 246, 0.16);
+  color: #60A5FA;
+}
+
+body.dark-theme .icon-badge.tone-green {
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #34D399;
+}
+
+body.dark-theme .icon-badge.tone-orange {
+  background-color: rgba(245, 158, 11, 0.16);
+  color: #FBBF24;
+}
+
+body.dark-theme .icon-badge.tone-purple {
+  background-color: rgba(139, 92, 246, 0.18);
+  color: #C4B5FD;
 }
 
 /* Modals */

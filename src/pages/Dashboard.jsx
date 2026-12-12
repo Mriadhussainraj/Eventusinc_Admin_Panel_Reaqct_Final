@@ -20,10 +20,10 @@ import StatusBadge from '../components/StatusBadge';
 import adminApi from '../services/adminApi';
 import { useAdminAuth } from '../context/adminAuthState';
 
-const StatCard = ({ icon, label, value, trend, isPositive = true, iconBg, iconColor }) => (
+const StatCard = ({ icon, label, value, trend, isPositive = true, tone = 'blue' }) => (
   <div className="stat-card premium-card">
     <div className="stat-header">
-      <div className="icon-badge" style={{ backgroundColor: iconBg, color: iconColor }}>
+      <div className={`icon-badge tone-${tone}`}>
         {icon}
       </div>
       {trend && (
@@ -123,29 +123,25 @@ const Dashboard = () => {
           icon={<Package size={20} />} 
           label="Total Loads" 
           value={String(stats.totalLoads ?? 0)} 
-          iconBg="#EFF6FF" 
-          iconColor="#3B82F6"
+          tone="blue"
         />
         <StatCard 
           icon={<Users size={20} />} 
           label="Active Drivers" 
           value={String(stats.activeDrivers ?? 0)} 
-          iconBg="#ECFDF5" 
-          iconColor="#10B981"
+          tone="green"
         />
         <StatCard 
           icon={<Truck size={20} />} 
           label="In Transit" 
           value={String(stats.inTransit ?? 0)} 
-          iconBg="#FFF7ED" 
-          iconColor="#F97316"
+          tone="orange"
         />
         <StatCard 
           icon={<DollarSign size={20} />} 
           label="Revenue (Week)" 
           value={stats.revenueWeek || '$0'} 
-          iconBg="#F5F3FF" 
-          iconColor="#8B5CF6"
+          tone="purple"
           trend={stats.revenueWeekTrend || '0%'}
           isPositive={stats.isPositive !== false}
         />
@@ -158,7 +154,7 @@ const Dashboard = () => {
               <h3>Weekly Revenue</h3>
             </div>
             <div className="chart-container" style={{ height: '300px', width: '100%', marginTop: '1rem' }}>
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height={300} minWidth={0}>
                 <BarChart
                   data={revenueData}
                   margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
@@ -315,7 +311,7 @@ const Dashboard = () => {
         </div>
         <div className="alerts-grid">
           {alerts.length === 0 ? (
-            <div className="alert-card" style={{ gridColumn: '1 / -1', justifyContent: 'center', color: '#94A3B8', fontSize: '0.9rem' }}>
+            <div className="alert-card alert-empty" style={{ gridColumn: '1 / -1', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
               No active compliance alerts
             </div>
           ) : (
