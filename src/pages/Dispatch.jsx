@@ -361,9 +361,14 @@ const Dispatch = () => {
               <div><strong>Equipment:</strong> {detailLoad.equip}</div>
               <div><strong>Commodity:</strong> {detailLoad.commodity || 'General Freight'}</div>
               <div><strong>Weight:</strong> {detailLoad.weight || '-'}</div>
+              <div><strong>Owner-Operator:</strong> {detailLoad.ownerName || 'Open Load Board'}</div>
               <div><strong>Driver:</strong> {detailLoad.driver || 'Unassigned'}</div>
+              <div><strong>Trip Stage:</strong> {detailLoad.currentTripStatus || detailLoad.status}</div>
               <div><strong>Pickup:</strong> {detailLoad.pickup?.address ? `${detailLoad.pickup.address}, ` : ''}{detailLoad.pickup?.city || detailLoad.origin}</div>
               <div><strong>Dropoff:</strong> {detailLoad.dropoff?.address ? `${detailLoad.dropoff.address}, ` : ''}{detailLoad.dropoff?.city || detailLoad.dest}</div>
+              {detailLoad.deliveryNote && (
+                <div style={{ gridColumn: '1 / -1' }}><strong>Delivery Note:</strong> {detailLoad.deliveryNote}</div>
+              )}
               {detailLoad.podDocument?.fileName && (
                 <div style={{ gridColumn: '1 / -1' }}><strong>POD Document:</strong> {detailLoad.podDocument.fileName}</div>
               )}
