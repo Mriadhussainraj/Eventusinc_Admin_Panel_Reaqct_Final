@@ -347,15 +347,15 @@ const Dispatch = () => {
 
       {detailLoad && (
         <div className="admin-modal-overlay" onClick={() => setDetailLoad(null)}>
-          <div className="admin-modal-card" onClick={(e) => e.stopPropagation()}>
+          <div className="admin-modal-card" style={{ maxWidth: '600px' }} onClick={(e) => e.stopPropagation()}>
             <div className="admin-modal-header">
               <div>
                 <h3>Load Details — {detailLoad.id}</h3>
-                <p style={{ fontSize: '0.84rem', color: '#64748B' }}>{detailLoad.origin} → {detailLoad.dest}</p>
+                <p style={{ fontSize: '0.84rem', color: '#64748B', marginTop: '0.2rem' }}>{detailLoad.origin} → {detailLoad.dest}</p>
               </div>
               <button className="admin-modal-close" onClick={() => setDetailLoad(null)}><X size={16} /></button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '0.9rem', marginBottom: '1rem' }}>
+            <div className="dispatch-detail-grid">
               <div><strong>Rate:</strong> {detailLoad.rate}</div>
               <div><strong>Distance:</strong> {detailLoad.distance}</div>
               <div><strong>Equipment:</strong> {detailLoad.equip}</div>
@@ -403,169 +403,181 @@ const Dispatch = () => {
 
       {showCreateModal && (
         <div className="admin-modal-overlay" onClick={() => setShowCreateModal(false)}>
-          <div className="admin-modal-card" style={{ maxWidth: '640px' }} onClick={(e) => e.stopPropagation()}>
+          <div className="admin-modal-card dispatch-create-modal" onClick={(e) => e.stopPropagation()}>
             <div className="admin-modal-header">
               <div>
                 <h3>Create &amp; Post New Load</h3>
-                <p style={{ fontSize: '0.84rem', color: '#64748B' }}>
+                <p style={{ fontSize: '0.84rem', color: '#64748B', marginTop: '0.2rem' }}>
                   Post an available load for Owner-Operators or dispatch directly to a Driver
                 </p>
               </div>
-              <button className="admin-modal-close" onClick={() => setShowCreateModal(false)}><X size={16} /></button>
+              <button type="button" className="admin-modal-close" onClick={() => setShowCreateModal(false)}><X size={16} /></button>
             </div>
-            <form onSubmit={handleCreateLoad}>
-              {createError && <div className="admin-error-banner">{createError}</div>}
-              <div className="dispatch-modal-grid">
-                <div className="admin-modal-field">
-                  <label>Pickup City / Origin *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Dallas, TX"
-                    value={createForm.origin}
-                    onChange={(e) => setCreateForm((p) => ({ ...p, origin: e.target.value }))}
-                  />
+            <form className="dispatch-create-form" onSubmit={handleCreateLoad}>
+              <div className="dispatch-modal-scroll">
+                {createError && <div className="admin-error-banner">{createError}</div>}
+
+                <div className="dispatch-section-label">Route &amp; Schedule</div>
+                <div className="dispatch-modal-grid">
+                  <div className="admin-modal-field">
+                    <label>Pickup City / Origin *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Dallas, TX"
+                      value={createForm.origin}
+                      onChange={(e) => setCreateForm((p) => ({ ...p, origin: e.target.value }))}
+                    />
+                  </div>
+                  <div className="admin-modal-field">
+                    <label>Delivery City / Destination *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Houston, TX"
+                      value={createForm.destination}
+                      onChange={(e) => setCreateForm((p) => ({ ...p, destination: e.target.value }))}
+                    />
+                  </div>
+                  <div className="admin-modal-field">
+                    <label>Pickup Address</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 1200 Industrial Blvd"
+                      value={createForm.pickupAddress}
+                      onChange={(e) => setCreateForm((p) => ({ ...p, pickupAddress: e.target.value }))}
+                    />
+                  </div>
+                  <div className="admin-modal-field">
+                    <label>Delivery Address</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 4500 Commerce Pkwy"
+                      value={createForm.dropoffAddress}
+                      onChange={(e) => setCreateForm((p) => ({ ...p, dropoffAddress: e.target.value }))}
+                    />
+                  </div>
+                  <div className="admin-modal-field">
+                    <label>Pickup Schedule</label>
+                    <input
+                      type="text"
+                      value={createForm.pickupTime}
+                      onChange={(e) => setCreateForm((p) => ({ ...p, pickupTime: e.target.value }))}
+                    />
+                  </div>
+                  <div className="admin-modal-field">
+                    <label>Delivery Schedule</label>
+                    <input
+                      type="text"
+                      value={createForm.dropoffTime}
+                      onChange={(e) => setCreateForm((p) => ({ ...p, dropoffTime: e.target.value }))}
+                    />
+                  </div>
                 </div>
-                <div className="admin-modal-field">
-                  <label>Delivery City / Destination *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Houston, TX"
-                    value={createForm.destination}
-                    onChange={(e) => setCreateForm((p) => ({ ...p, destination: e.target.value }))}
-                  />
+
+                <div className="dispatch-section-label">Cargo, Equipment &amp; Rate</div>
+                <div className="dispatch-modal-grid">
+                  <div className="admin-modal-field">
+                    <label>Cargo / Commodity *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Palletized Electronics"
+                      value={createForm.commodity}
+                      onChange={(e) => setCreateForm((p) => ({ ...p, commodity: e.target.value }))}
+                    />
+                  </div>
+                  <div className="admin-modal-field">
+                    <label>Weight</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 24,000 lbs"
+                      value={createForm.weight}
+                      onChange={(e) => setCreateForm((p) => ({ ...p, weight: e.target.value }))}
+                    />
+                  </div>
+                  <div className="admin-modal-field">
+                    <label>Equipment Type *</label>
+                    <select
+                      value={createForm.equipment}
+                      onChange={(e) => setCreateForm((p) => ({ ...p, equipment: e.target.value }))}
+                    >
+                      <option value="Dry Van">Dry Van</option>
+                      <option value="Reefer">Reefer</option>
+                      <option value="Flatbed">Flatbed</option>
+                      <option value="Step Deck">Step Deck</option>
+                      <option value="Lowboy">Lowboy</option>
+                      <option value="Tanker">Tanker</option>
+                      <option value="Auto Carrier">Auto Carrier</option>
+                      <option value="Box Truck">Box Truck</option>
+                    </select>
+                  </div>
+                  <div className="admin-modal-field">
+                    <label>Distance (miles) *</label>
+                    <input
+                      type="number"
+                      min="1"
+                      required
+                      value={createForm.distanceMiles}
+                      onChange={(e) => setCreateForm((p) => ({ ...p, distanceMiles: e.target.value }))}
+                    />
+                  </div>
+                  <div className="admin-modal-field">
+                    <label>Total Rate ($) *</label>
+                    <input
+                      type="number"
+                      min="1"
+                      step="0.01"
+                      required
+                      placeholder="e.g. 1850"
+                      value={createForm.totalAmount}
+                      onChange={(e) => setCreateForm((p) => ({ ...p, totalAmount: e.target.value }))}
+                    />
+                  </div>
+                  <div className="admin-modal-field">
+                    <label>Load Status</label>
+                    <select
+                      value={createForm.driverId ? 'Assigned' : createForm.status}
+                      disabled={Boolean(createForm.driverId)}
+                      onChange={(e) => setCreateForm((p) => ({ ...p, status: e.target.value }))}
+                    >
+                      <option value="Available">Available</option>
+                      <option value="Pending">Pending</option>
+                      <option value="Assigned">Assigned</option>
+                    </select>
+                  </div>
                 </div>
-                <div className="admin-modal-field">
-                  <label>Pickup Address</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 1200 Industrial Blvd"
-                    value={createForm.pickupAddress}
-                    onChange={(e) => setCreateForm((p) => ({ ...p, pickupAddress: e.target.value }))}
-                  />
-                </div>
-                <div className="admin-modal-field">
-                  <label>Delivery Address</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 4500 Commerce Pkwy"
-                    value={createForm.dropoffAddress}
-                    onChange={(e) => setCreateForm((p) => ({ ...p, dropoffAddress: e.target.value }))}
-                  />
-                </div>
-                <div className="admin-modal-field">
-                  <label>Pickup Schedule</label>
-                  <input
-                    type="text"
-                    value={createForm.pickupTime}
-                    onChange={(e) => setCreateForm((p) => ({ ...p, pickupTime: e.target.value }))}
-                  />
-                </div>
-                <div className="admin-modal-field">
-                  <label>Delivery Schedule</label>
-                  <input
-                    type="text"
-                    value={createForm.dropoffTime}
-                    onChange={(e) => setCreateForm((p) => ({ ...p, dropoffTime: e.target.value }))}
-                  />
-                </div>
-                <div className="admin-modal-field">
-                  <label>Cargo / Commodity *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Palletized Electronics"
-                    value={createForm.commodity}
-                    onChange={(e) => setCreateForm((p) => ({ ...p, commodity: e.target.value }))}
-                  />
-                </div>
-                <div className="admin-modal-field">
-                  <label>Weight</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 24,000 lbs"
-                    value={createForm.weight}
-                    onChange={(e) => setCreateForm((p) => ({ ...p, weight: e.target.value }))}
-                  />
-                </div>
-                <div className="admin-modal-field">
-                  <label>Equipment Type *</label>
-                  <select
-                    value={createForm.equipment}
-                    onChange={(e) => setCreateForm((p) => ({ ...p, equipment: e.target.value }))}
-                  >
-                    <option value="Dry Van">Dry Van</option>
-                    <option value="Reefer">Reefer</option>
-                    <option value="Flatbed">Flatbed</option>
-                    <option value="Step Deck">Step Deck</option>
-                    <option value="Lowboy">Lowboy</option>
-                    <option value="Tanker">Tanker</option>
-                    <option value="Auto Carrier">Auto Carrier</option>
-                    <option value="Box Truck">Box Truck</option>
-                  </select>
-                </div>
-                <div className="admin-modal-field">
-                  <label>Distance (miles) *</label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    value={createForm.distanceMiles}
-                    onChange={(e) => setCreateForm((p) => ({ ...p, distanceMiles: e.target.value }))}
-                  />
-                </div>
-                <div className="admin-modal-field">
-                  <label>Total Rate ($) *</label>
-                  <input
-                    type="number"
-                    min="1"
-                    step="0.01"
-                    required
-                    placeholder="e.g. 1850"
-                    value={createForm.totalAmount}
-                    onChange={(e) => setCreateForm((p) => ({ ...p, totalAmount: e.target.value }))}
-                  />
-                </div>
-                <div className="admin-modal-field">
-                  <label>Load Status</label>
-                  <select
-                    value={createForm.driverId ? 'Assigned' : createForm.status}
-                    disabled={Boolean(createForm.driverId)}
-                    onChange={(e) => setCreateForm((p) => ({ ...p, status: e.target.value }))}
-                  >
-                    <option value="Available">Available</option>
-                    <option value="Pending">Pending</option>
-                    <option value="Assigned">Assigned</option>
-                  </select>
-                </div>
-                <div className="admin-modal-field">
-                  <label>Responsible Owner-Operator</label>
-                  <select
-                    value={createForm.ownerId}
-                    onChange={(e) => setCreateForm((p) => ({ ...p, ownerId: e.target.value }))}
-                  >
-                    <option value="">Open Load Board (Any Owner-Operator)</option>
-                    {owners.map((op) => (
-                      <option key={op._id || op.id} value={op._id || op.id}>
-                        {op.name} {op.company ? `— ${op.company}` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="admin-modal-field">
-                  <label>Assign Driver (Optional)</label>
-                  <select
-                    value={createForm.driverId}
-                    onChange={(e) => setCreateForm((p) => ({ ...p, driverId: e.target.value }))}
-                  >
-                    <option value="">Leave Unassigned (Owner-Operator selects driver)</option>
-                    {assignableDrivers.map((d) => (
-                      <option key={d.id || d.driverCode} value={d.id || d.driverCode}>
-                        {d.name} ({d.truckId || d.driverCode})
-                      </option>
-                    ))}
-                  </select>
+
+                <div className="dispatch-section-label">Dispatch &amp; Assignment</div>
+                <div className="dispatch-modal-grid">
+                  <div className="admin-modal-field">
+                    <label>Responsible Owner-Operator</label>
+                    <select
+                      value={createForm.ownerId}
+                      onChange={(e) => setCreateForm((p) => ({ ...p, ownerId: e.target.value }))}
+                    >
+                      <option value="">Open Load Board (Any Owner-Operator)</option>
+                      {owners.map((op) => (
+                        <option key={op._id || op.id} value={op._id || op.id}>
+                          {op.name} {op.company ? `— ${op.company}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="admin-modal-field">
+                    <label>Assign Driver (Optional)</label>
+                    <select
+                      value={createForm.driverId}
+                      onChange={(e) => setCreateForm((p) => ({ ...p, driverId: e.target.value }))}
+                    >
+                      <option value="">Leave Unassigned (Owner selects driver)</option>
+                      {assignableDrivers.map((d) => (
+                        <option key={d.id || d.driverCode} value={d.id || d.driverCode}>
+                          {d.name} ({d.truckId || d.driverCode})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </div>
               <div className="admin-modal-footer">
