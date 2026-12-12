@@ -46,7 +46,7 @@ function AdminLoginModal() {
         <div className="admin-modal-header">
           <div>
             <h3>Eventus Admin Sign In</h3>
-            <p style={{ fontSize: '0.82rem', color: '#64748B', marginTop: '0.2rem' }}>
+            <p className="admin-login-subtitle">
               Sign in with your Admin credentials to connect live data
             </p>
           </div>
@@ -77,12 +77,14 @@ function AdminLoginModal() {
 
 function AdminShell() {
   const { isAuthenticated } = useAdminAuth();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   return (
     <Router>
       <div className="app-container">
-        <Sidebar />
+        <Sidebar isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
         <main className="main-content">
-          <TopBar />
+          <TopBar onMenuClick={() => setMobileMenuOpen((prev) => !prev)} />
           <div className="content-wrapper" key={isAuthenticated ? 'auth' : 'anon'}>
             <Routes>
               <Route path="/" element={<Dashboard />} />

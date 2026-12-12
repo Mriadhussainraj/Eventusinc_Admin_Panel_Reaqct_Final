@@ -93,27 +93,28 @@ const Owners = () => {
       </div>
 
       <div className="owners-actions">
-        <div className="search-container" style={{ flex: 1, backgroundColor: '#fff', borderRadius: '12px', padding: '0.85rem 1.25rem', display: 'flex', alignItems: 'center', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <Search size={18} color="#94A3B8" style={{ marginRight: '0.75rem' }} />
+        <div className="search-container owners-search-box" style={{ flex: 1, backgroundColor: 'var(--surface)', borderRadius: '12px', padding: '0.85rem 1.25rem', display: 'flex', alignItems: 'center', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid var(--border)' }}>
+          <Search size={18} color="#94A3B8" style={{ marginRight: '0.75rem', flexShrink: 0 }} />
           <input 
             type="text" 
             placeholder="Search by name, company, or location..." 
-            style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.95rem', fontWeight: 500, color: '#0F1B2D' }}
+            style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.95rem', fontWeight: 500, color: 'var(--text-navy)', backgroundColor: 'transparent' }}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
 
-        <div style={{ position: 'relative' }}>
+        <div className="owners-status-dropdown" style={{ position: 'relative' }}>
           <button 
-            style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#FFFFFF', border: '1px solid #E2E8F0', padding: '0.85rem 1.25rem', borderRadius: '12px', fontWeight: 600, fontSize: '0.95rem', color: '#0F1B2D', cursor: 'pointer', minWidth: '130px', justifyContent: 'space-between', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}
+            className="owners-filter-btn"
+            style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--surface)', border: '1px solid var(--border)', padding: '0.85rem 1.25rem', borderRadius: '12px', fontWeight: 600, fontSize: '0.95rem', color: 'var(--text-navy)', cursor: 'pointer', minWidth: '130px', justifyContent: 'space-between', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
           >
             {selectedStatus} <ChevronDown size={16} />
           </button>
           
           {isDropdownOpen && (
-            <div style={{ position: 'absolute', top: 'calc(100% + 0.5rem)', right: 0, backgroundColor: '#4B5563', borderRadius: '12px', minWidth: '200px', padding: '0.5rem', zIndex: 50, boxShadow: '0 10px 25px rgba(0,0,0,0.15)' }} className="fade-in">
+            <div style={{ position: 'absolute', top: 'calc(100% + 0.5rem)', right: 0, backgroundColor: '#4B5563', borderRadius: '12px', minWidth: '200px', padding: '0.5rem', zIndex: 50, boxShadow: '0 10px 25px rgba(0,0,0,0.15)' }} className="fade-in owners-filter-menu">
               {STATUSES.map(status => (
                 <button 
                   key={status}

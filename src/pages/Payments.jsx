@@ -373,7 +373,7 @@ const Payments = () => {
                     <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={true} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={true} />
                 <XAxis
                   dataKey="name"
                   axisLine={false}
@@ -395,8 +395,8 @@ const Payments = () => {
                   stroke="#3B82F6"
                   strokeWidth={2.5}
                   fill="url(#payGrad)"
-                  dot={{ r: 4, fill: '#3B82F6', stroke: '#fff', strokeWidth: 2 }}
-                  activeDot={{ r: 7, fill: '#3B82F6', stroke: '#fff', strokeWidth: 2.5 }}
+                  dot={{ r: 4, fill: '#3B82F6', stroke: 'var(--surface)', strokeWidth: 2 }}
+                  activeDot={{ r: 7, fill: '#3B82F6', stroke: 'var(--surface)', strokeWidth: 2.5 }}
                   isAnimationActive={true}
                   animationDuration={1400}
                   animationEasing="ease-out"

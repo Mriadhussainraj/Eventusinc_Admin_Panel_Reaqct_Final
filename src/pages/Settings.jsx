@@ -63,6 +63,11 @@ const SettingsPage = () => {
           const dm = Boolean(s.appearance.darkMode);
           setDarkMode(dm);
           document.body.classList.toggle('dark-theme', dm);
+          try {
+            localStorage.setItem('eventus_admin_dark_mode', String(dm));
+          } catch {
+            // Ignore storage errors
+          }
         }
         if (s.notifications) {
           setLoadAlerts(Boolean(s.notifications.loadAlerts));
@@ -100,6 +105,11 @@ const SettingsPage = () => {
     const next = !darkMode;
     setDarkMode(next);
     document.body.classList.toggle('dark-theme', next);
+    try {
+      localStorage.setItem('eventus_admin_dark_mode', String(next));
+    } catch {
+      // Ignore storage errors
+    }
     persistSettingPatch({ darkMode: next }, 'Appearance');
   };
 
@@ -322,12 +332,12 @@ const SettingsPage = () => {
                 <p style={{ color: '#64748B', fontSize: '0.9rem' }}>No active sessions retrieved.</p>
               ) : (
                 sessions.map((s) => (
-                  <div key={s.sessionId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.75rem', border: '1px solid #E2E8F0', borderRadius: '10px' }}>
+                  <div key={s.sessionId} className="session-list-item" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', padding: '0.75rem', border: '1px solid var(--border)', borderRadius: '10px' }}>
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0F172A' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-main)' }}>
                         {s.deviceName} {s.isCurrent ? '(Current)' : ''}
                       </div>
-                      <div style={{ fontSize: '0.78rem', color: '#64748B' }}>Session: {s.sessionId}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Session: {s.sessionId}</div>
                     </div>
                     {!s.isCurrent && (
                       <button className="admin-btn-danger" onClick={() => handleRevokeSession(s.sessionId)}>

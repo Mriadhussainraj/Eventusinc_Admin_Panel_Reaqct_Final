@@ -13,12 +13,13 @@ import {
   BarChart2, 
   Settings, 
   ChevronsUp,
-  LogOut
+  LogOut,
+  X
 } from 'lucide-react';
 import { useAdminAuth } from '../context/adminAuthState';
 import './Sidebar.css';
 
-const Sidebar = () => {
+const Sidebar = ({ isOpen = false, onClose = () => {} }) => {
   const { logout } = useAdminAuth();
 
   const menuItems = [
@@ -36,38 +37,64 @@ const Sidebar = () => {
   ];
 
   return (
-    <aside className="sidebar">
-      <div className="sidebar-header">
-        <div className="logo-container">
-          <ChevronsUp size={32} color="#C5973E" strokeWidth={2.5} />
-          <div className="brand-titles">
-            <span className="brand-text">EVENTUS</span>
-            <span className="brand-inc">INC.</span>
+    <>
+      {isOpen && (
+        <div
+          className="sidebar-backdrop"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
+      <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
+        <div className="sidebar-header">
+          <div className="sidebar-header-top">
+            <div className="logo-container">
+              <ChevronsUp size={32} color="#C5973E" strokeWidth={2.5} />
+              <div className="brand-titles">
+                <span className="brand-text">EVENTUS</span>
+                <span className="brand-inc">INC.</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="sidebar-close-btn"
+              onClick={onClose}
+              aria-label="Close navigation"
+            >
+              <X size={20} />
+            </button>
           </div>
+          <div className="portal-label">Admin Portal</div>
         </div>
-        <div className="portal-label">Admin Portal</div>
-      </div>
-      
-      <nav className="sidebar-nav">
-        {menuItems.map((item, index) => (
-          <NavLink 
-            key={index} 
-            to={item.path} 
-            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-          >
-            <item.icon size={18} className="icon" />
-            <span className="label">{item.label}</span>
-          </NavLink>
-        ))}
-      </nav>
+        
+        <nav className="sidebar-nav">
+          {menuItems.map((item, index) => (
+            <NavLink 
+              key={index} 
+              to={item.path} 
+              onClick={onClose}
+              className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+            >
+              <item.icon size={18} className="icon" />
+              <span className="label">{item.label}</span>
+            </NavLink>
+          ))}
+        </nav>
 
-      <div className="sidebar-footer">
-        <button className="logout-btn" onClick={logout}>
-          <LogOut size={20} />
-          <span>Sign Out</span>
-        </button>
-      </div>
-    </aside>
+        <div className="sidebar-footer">
+          <button
+            className="logout-btn"
+            onClick={() => {
+              onClose();
+              logout();
+            }}
+          >
+            <LogOut size={20} />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </aside>
+    </>
   );
 };
 

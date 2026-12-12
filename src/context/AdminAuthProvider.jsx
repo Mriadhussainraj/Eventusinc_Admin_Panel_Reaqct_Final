@@ -48,10 +48,10 @@ const AdminAuthProvider = ({ children }) => {
         await syncNotifications();
         try {
           const s = await adminApi.getSettings();
-          if (s.appearance?.darkMode) {
-            document.body.classList.add('dark-theme');
-          } else {
-            document.body.classList.remove('dark-theme');
+          const settingsObj = s?.settings || s;
+          if (typeof settingsObj?.appearance?.darkMode === 'boolean') {
+            document.body.classList.toggle('dark-theme', settingsObj.appearance.darkMode);
+            localStorage.setItem('eventus_admin_dark_mode', String(settingsObj.appearance.darkMode));
           }
         } catch {
           // Ignore settings preload error
@@ -70,10 +70,10 @@ const AdminAuthProvider = ({ children }) => {
       await syncNotifications();
       try {
         const s = await adminApi.getSettings();
-        if (s.appearance?.darkMode) {
-          document.body.classList.add('dark-theme');
-        } else {
-          document.body.classList.remove('dark-theme');
+        const settingsObj = s?.settings || s;
+        if (typeof settingsObj?.appearance?.darkMode === 'boolean') {
+          document.body.classList.toggle('dark-theme', settingsObj.appearance.darkMode);
+          localStorage.setItem('eventus_admin_dark_mode', String(settingsObj.appearance.darkMode));
         }
       } catch {
         // Ignore settings preload error

@@ -87,7 +87,7 @@ const Fleet = () => {
         {/* Vehicles Fleet Grid */}
         <div className="vehicles-grid">
           {vehicles.length === 0 ? (
-            <div style={{ gridColumn: '1 / -1', padding: '2.5rem 1rem', textAlign: 'center', color: '#94A3B8', fontSize: '0.92rem', background: '#FFFFFF', borderRadius: '16px' }}>
+            <div style={{ gridColumn: '1 / -1', padding: '2.5rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.92rem', background: 'var(--surface)', border: '1px solid var(--border-subtle)', borderRadius: '16px' }}>
               No vehicles in fleet
             </div>
           ) : (

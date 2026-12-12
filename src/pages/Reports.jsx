@@ -155,7 +155,7 @@ const Reports = () => {
                       <stop offset="95%" stopColor="#C5973E" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="0" vertical={false} stroke="#F1F5F9" />
+                  <CartesianGrid strokeDasharray="0" vertical={false} stroke="var(--border-subtle)" />
                   <XAxis
                     dataKey="name"
                     axisLine={false}
@@ -172,12 +172,15 @@ const Reports = () => {
                   />
                   <Tooltip
                     contentStyle={{
+                      backgroundColor: 'var(--surface)',
                       borderRadius: '12px',
-                      border: 'none',
+                      border: '1px solid var(--border)',
                       boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
-                      padding: '12px'
+                      padding: '12px',
+                      color: 'var(--text-navy)'
                     }}
-                    itemStyle={{ fontWeight: 600, color: '#1E293B' }}
+                    itemStyle={{ fontWeight: 600, color: 'var(--text-navy)' }}
+                    labelStyle={{ fontWeight: 700, color: 'var(--text-navy)' }}
                     formatter={(value) => [`$${value.toLocaleString()}`, 'Revenue']}
                   />
                   <Area
@@ -205,7 +208,7 @@ const Reports = () => {
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={loadCompletionData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }} barGap={8}>
-                  <CartesianGrid strokeDasharray="0" vertical={false} stroke="#F1F5F9" />
+                  <CartesianGrid strokeDasharray="0" vertical={false} stroke="var(--border-subtle)" />
                   <XAxis
                     dataKey="name"
                     axisLine={false}
@@ -220,16 +223,20 @@ const Reports = () => {
                     domain={[0, 'auto']}
                   />
                   <Tooltip
-                    cursor={{ fill: '#F8FAFC' }}
+                    cursor={{ fill: 'var(--surface-hover)' }}
                     contentStyle={{
+                      backgroundColor: 'var(--surface)',
                       borderRadius: '12px',
-                      border: 'none',
+                      border: '1px solid var(--border)',
                       boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
-                      padding: '12px'
+                      padding: '12px',
+                      color: 'var(--text-navy)'
                     }}
+                    itemStyle={{ color: 'var(--text-navy)', fontWeight: 600 }}
+                    labelStyle={{ fontWeight: 700, color: 'var(--text-navy)' }}
                   />
-                  <Bar dataKey="completed" fill="#22C55E" radius={[4, 4, 0, 0]} barSize={32} animationDuration={1500} />
-                  <Bar dataKey="cancelled" fill="#EF4444" radius={[4, 4, 0, 0]} barSize={8} animationDuration={1500} />
+                  <Bar dataKey="completed" fill="#22C55E" radius={[4, 4, 0, 0]} maxBarSize={32} animationDuration={1500} />
+                  <Bar dataKey="cancelled" fill="#EF4444" radius={[4, 4, 0, 0]} maxBarSize={10} animationDuration={1500} />
                 </BarChart>
               </ResponsiveContainer>
             )}

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAdminAuth } from '../context/adminAuthState';
 import './TopBar.css';
 
-const TopBar = () => {
+const TopBar = ({ onMenuClick = () => {} }) => {
   const navigate = useNavigate();
   const {
     adminUser,
@@ -41,9 +41,23 @@ const TopBar = () => {
 
   return (
     <header className="topbar">
-      <div className="header-info">
-        <h1 className="header-title">Admin Portal</h1>
-        <p className="header-subtitle">Manage system operations</p>
+      <div className="topbar-left">
+        <button
+          type="button"
+          className="mobile-menu-btn"
+          onClick={onMenuClick}
+          aria-label="Toggle navigation menu"
+        >
+          <span className="hamburger-lines" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
+        </button>
+        <div className="header-info">
+          <h1 className="header-title">Admin Portal</h1>
+          <p className="header-subtitle">Manage system operations</p>
+        </div>
       </div>
 
       <div className="user-actions" ref={actionsRef} style={{ position: 'relative' }}>
@@ -62,23 +76,23 @@ const TopBar = () => {
         </button>
 
         {showNotifMenu && (
-          <div className="admin-popover" style={{ width: '340px', right: '48px' }}>
-            <div style={{ padding: '0.85rem 1rem', borderBottom: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong style={{ fontSize: '0.92rem', color: '#0F172A' }}>
+          <div className="admin-popover notif-popover">
+            <div className="popover-header popover-header-flex">
+              <strong className="popover-title">
                 Notifications ({unreadCount})
               </strong>
               {unreadCount > 0 && (
                 <button
                   onClick={markAllNotificationsRead}
-                  style={{ background: 'none', border: 'none', color: '#C5973E', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                  className="popover-action-link"
                 >
                   <Check size={14} /> Mark all read
                 </button>
               )}
             </div>
-            <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
+            <div className="popover-scroll-list">
               {notifications.length === 0 ? (
-                <div style={{ padding: '1.25rem', textAlign: 'center', color: '#64748B', fontSize: '0.85rem' }}>
+                <div className="popover-empty">
                   No notifications
                 </div>
               ) : (
@@ -88,18 +102,13 @@ const TopBar = () => {
                     <div
                       key={id}
                       onClick={() => markNotificationRead(id)}
-                      style={{
-                        padding: '0.8rem 1rem',
-                        borderBottom: '1px solid #F1F5F9',
-                        backgroundColor: n.unread ? '#FFFBEB' : '#FFFFFF',
-                        cursor: 'pointer',
-                      }}
+                      className={`notif-item ${n.unread ? 'unread' : ''}`}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', fontWeight: 700, color: '#0F172A' }}>
+                      <div className="notif-item-top">
                         <span>{n.title}</span>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 500, color: '#94A3B8' }}>{n.timeLabel}</span>
+                        <span className="notif-item-time">{n.timeLabel}</span>
                       </div>
-                      <p style={{ fontSize: '0.8rem', color: '#475569', marginTop: '0.2rem' }}>{n.message}</p>
+                      <p className="notif-item-msg">{n.message}</p>
                     </div>
                   );
                 })
@@ -120,12 +129,12 @@ const TopBar = () => {
         </div>
 
         {showProfileMenu && (
-          <div className="admin-popover" style={{ width: '220px', right: 0 }}>
-            <div style={{ padding: '0.85rem 1rem', borderBottom: '1px solid #E2E8F0' }}>
-              <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0F172A' }}>
+          <div className="admin-popover profile-popover">
+            <div className="popover-header">
+              <div className="popover-title">
                 {adminUser?.name || 'Admin User'}
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
+              <div className="popover-subtitle">
                 {adminUser?.email || 'admin@eventus.com'}
               </div>
             </div>
@@ -134,7 +143,7 @@ const TopBar = () => {
                 setShowProfileMenu(false);
                 navigate('/settings');
               }}
-              style={{ width: '100%', padding: '0.7rem 1rem', background: 'none', border: 'none', textAlign: 'left', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.86rem', color: '#334155' }}
+              className="profile-menu-btn"
             >
               <SettingsIcon size={15} /> System Settings
             </button>
@@ -144,7 +153,7 @@ const TopBar = () => {
                   setShowProfileMenu(false);
                   logout();
                 }}
-                style={{ width: '100%', padding: '0.7rem 1rem', background: 'none', border: 'none', borderTop: '1px solid #F1F5F9', textAlign: 'left', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.86rem', color: '#EF4444' }}
+                className="profile-menu-btn danger with-divider"
               >
                 <LogOut size={15} /> Sign Out
               </button>
@@ -154,7 +163,7 @@ const TopBar = () => {
                   setShowProfileMenu(false);
                   setShowLoginModal(true);
                 }}
-                style={{ width: '100%', padding: '0.7rem 1rem', background: 'none', border: 'none', borderTop: '1px solid #F1F5F9', textAlign: 'left', cursor: 'pointer', fontSize: '0.86rem', color: '#C5973E', fontWeight: 600 }}
+                className="profile-menu-btn primary with-divider"
               >
                 Sign In to Live Backend
               </button>

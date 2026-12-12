@@ -164,7 +164,7 @@ const Dashboard = () => {
                   margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
                   barCategoryGap="15%"
                 >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
                   <XAxis 
                     dataKey="name" 
                     axisLine={false} 
@@ -180,15 +180,17 @@ const Dashboard = () => {
                     domain={[0, 'auto']}
                   />
                   <RechartsTooltip 
-                    cursor={{ fill: 'rgba(0,0,0,0.02)' }}
-                    contentStyle={{ borderRadius: '12px', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)', fontWeight: 600 }}
+                    cursor={{ fill: 'var(--surface-hover)' }}
+                    contentStyle={{ backgroundColor: 'var(--surface)', borderRadius: '12px', border: '1px solid var(--border)', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)', fontWeight: 600, color: 'var(--text-navy)' }}
+                    itemStyle={{ color: 'var(--text-navy)', fontWeight: 600 }}
+                    labelStyle={{ color: 'var(--text-navy)', fontWeight: 700 }}
                   />
                   <Bar 
                     dataKey="revenue" 
                     fill="#C5973E" 
                     radius={[0, 0, 0, 0]} 
                     animationDuration={1500}
-                    barSize={55}
+                    maxBarSize={48}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -255,8 +257,8 @@ const Dashboard = () => {
                         ))}
                       </Pie>
                       <RechartsTooltip 
-                        contentStyle={{ borderRadius: '12px', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
-                        itemStyle={{ color: '#0F1B2D', fontWeight: 600 }}
+                        contentStyle={{ backgroundColor: 'var(--surface)', borderRadius: '12px', border: '1px solid var(--border)', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)', color: 'var(--text-navy)' }}
+                        itemStyle={{ color: 'var(--text-navy)', fontWeight: 600 }}
                       />
                     </PieChart>
                   </ResponsiveContainer>

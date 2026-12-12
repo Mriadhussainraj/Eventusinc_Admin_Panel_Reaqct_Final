@@ -227,7 +227,7 @@ const Compliance = () => {
               </div>
               <button className="admin-modal-close" onClick={() => setReviewModal(null)}><X size={16} /></button>
             </div>
-            <p style={{ fontSize: '0.9rem', color: '#334155', marginBottom: '1rem' }}>
+            <p style={{ fontSize: '0.9rem', color: 'var(--text-body)', marginBottom: '1rem' }}>
               Update verification status (syncs directly with Driver Mobile App):
             </p>
             <div className="admin-modal-footer" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>

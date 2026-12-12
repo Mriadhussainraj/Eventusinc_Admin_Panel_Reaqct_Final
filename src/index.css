@@ -10,10 +10,18 @@
   /* Layout Colors */
   --bg-main: #F8FAFC;
   --surface: #FFFFFF;
+  --surface-elevated: #F8FAFC;
+  --surface-hover: #F1F5F9;
   --border: #E2E8F0;
+  --border-subtle: #F1F5F9;
+  --input-bg: #FFFFFF;
+  --input-border: #E2E8F0;
   
   /* Text Colors */
   --text-main: #111827;
+  --text-navy: #0F1B2D;
+  --text-body: #334155;
+  --text-dark: #1E293B;
   --text-muted: #6B7280;
   --text-light: #94A3B8;
   
@@ -296,27 +304,35 @@ body {
   top: calc(100% + 10px);
   right: 0;
   max-width: calc(100vw - 2rem);
-  background: #ffffff;
-  border: 1px solid #E2E8F0;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 14px;
   box-shadow: 0 14px 35px rgba(15, 23, 42, 0.14);
   z-index: 250;
   overflow: hidden;
 }
 
+.admin-login-subtitle {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin-top: 0.2rem;
+}
+
 body.dark-theme {
+  color-scheme: dark;
+  --sidebar-bg: #090E1A;
   --bg-main: #0B1120;
   --surface: #111827;
-  --border: #1F2937;
+  --surface-elevated: #172033;
+  --surface-hover: #1E293B;
+  --border: #263248;
+  --border-subtle: #1E293B;
+  --input-bg: #0F172A;
+  --input-border: #334155;
   --text-main: #F8FAFC;
+  --text-navy: #F8FAFC;
+  --text-body: #CBD5E1;
+  --text-dark: #F8FAFC;
   --text-muted: #94A3B8;
-}
-
-body.dark-theme .topbar {
-  background-color: #111827;
-  border-color: #1F2937;
-}
-
-body.dark-theme .header-title {
-  color: #F8FAFC;
+  --text-light: #64748B;
 }

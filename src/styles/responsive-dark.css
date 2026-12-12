@@ -1,0 +1,1305 @@
+/* ==========================================================================
+   Eventus Admin Panel: Mobile Drawer Navigation, Page Responsiveness & Dark Mode
+   Note: Preserves desktop Light Mode styling 100% intact.
+   ========================================================================== */
+
+/* ── TopBar & Sidebar Drawer Helpers (Desktop defaults) ── */
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.mobile-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-elevated);
+  color: var(--text-navy);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.mobile-menu-btn:hover {
+  background-color: var(--surface-hover);
+}
+
+.hamburger-lines {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 18px;
+  height: 13px;
+}
+
+.hamburger-lines span {
+  display: block;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background-color: currentColor;
+}
+
+.sidebar-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.sidebar-close-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #E2E8F0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sidebar-close-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
+/* ── TopBar Popover Classes (theme-aware) ── */
+.notif-popover {
+  width: min(340px, calc(100vw - 1.5rem));
+  right: 48px;
+}
+
+.profile-popover {
+  width: min(230px, calc(100vw - 1.5rem));
+  right: 0;
+}
+
+.popover-header {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.popover-header-flex {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.popover-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-navy);
+}
+
+.popover-subtitle {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  word-break: break-all;
+}
+
+.popover-action-link {
+  background: none;
+  border: none;
+  color: #C5973E;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.popover-scroll-list {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.popover-empty {
+  padding: 1.25rem;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.notif-item {
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: var(--surface);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.notif-item.unread {
+  background-color: #FFFBEB;
+}
+
+.notif-item:hover {
+  background-color: var(--surface-hover);
+}
+
+.notif-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-navy);
+}
+
+.notif-item-time {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-light);
+  flex-shrink: 0;
+}
+
+.notif-item-msg {
+  font-size: 0.8rem;
+  color: var(--text-body);
+  margin-top: 0.2rem;
+}
+
+.profile-menu-btn {
+  width: 100%;
+  padding: 0.7rem 1rem;
+  background: none;
+  border: none;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 0.86rem;
+  color: var(--text-body);
+}
+
+.profile-menu-btn:hover {
+  background-color: var(--surface-hover);
+}
+
+.profile-menu-btn.with-divider {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.profile-menu-btn.danger {
+  color: #EF4444;
+}
+
+.profile-menu-btn.primary {
+  color: #C5973E;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   RESPONSIVE BREAKPOINTS (Tablet & Mobile <= 1024px, <= 768px, <= 640px)
+   ========================================================================== */
+
+@media (max-width: 1024px) {
+  /* Collapsible Sidebar Drawer */
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+
+  .sidebar-close-btn {
+    display: inline-flex;
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.62);
+    backdrop-filter: blur(2px);
+    z-index: 950;
+  }
+
+  .sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+    z-index: 1000;
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  .main-content {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .topbar {
+    left: 0;
+    padding: 0 1.25rem;
+    height: 70px;
+  }
+
+  .content-wrapper {
+    padding: 1.5rem 1.25rem 2.25rem;
+    margin-top: 70px;
+  }
+
+  /* Responsive KPI & Summary Grids */
+  .stats-grid,
+  .summary-grid,
+  .owners-summary-bar,
+  .od-stats-grid,
+  .applications-stats-grid,
+  .pay-stats-grid,
+  .reports-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .compliance-stats-grid,
+  .roles-stats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .info-2col-grid,
+  .reports-charts-row {
+    grid-template-columns: 1fr;
+  }
+
+  /* Horizontal Table Containers */
+  .dispatch-table-container,
+  .owners-table-container,
+  .drivers-table-wrapper,
+  .compliance-table-wrapper,
+  .pay-table-wrapper,
+  .roles-table-wrapper,
+  .reports-table-section {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .owners-grid {
+    min-width: 860px;
+  }
+
+  .dr-grid {
+    min-width: 760px;
+  }
+
+  .comp-grid {
+    min-width: 720px;
+  }
+
+  .pay-grid {
+    min-width: 820px;
+  }
+
+  .role-grid {
+    min-width: 680px;
+  }
+
+  .reports-summary-table {
+    min-width: 640px;
+    table-layout: auto;
+  }
+}
+
+@media (max-width: 768px) {
+  .topbar {
+    padding: 0 1rem;
+    height: 66px;
+  }
+
+  .header-title {
+    font-size: 1.08rem;
+  }
+
+  .header-subtitle {
+    font-size: 0.72rem;
+  }
+
+  .user-actions {
+    gap: 0.75rem;
+  }
+
+  .content-wrapper {
+    padding: 1.15rem 0.9rem 2rem;
+    margin-top: 66px;
+  }
+
+  /* Page Headers */
+  .dashboard-title,
+  .fleet-title,
+  .owners-title,
+  .drivers-title,
+  .applications-title,
+  .compliance-title,
+  .payments-title,
+  .roles-title,
+  .reports-title,
+  .settings-title {
+    font-size: 1.45rem;
+  }
+
+  .owners-header-row,
+  .drivers-header-row,
+  .compliance-header,
+  .payments-header,
+  .roles-header,
+  .reports-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.9rem;
+  }
+
+  .payments-header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .payments-header-actions > button {
+    flex: 1 1 150px;
+    justify-content: center;
+  }
+
+  .btn-primary-gold,
+  .btn-export,
+  .btn-add-user,
+  .btn-export-all {
+    width: auto;
+    max-width: 100%;
+  }
+
+  /* Filter & Search Toolbars */
+  .dispatch-actions,
+  .owners-actions,
+  .drivers-top-actions,
+  .applications-filters,
+  .compliance-filters,
+  .pay-filters,
+  .roles-filters {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .search-input-box,
+  .app-search-box,
+  .comp-search-box,
+  .pay-search-box,
+  .role-search-box,
+  .owners-search-box {
+    min-width: 0 !important;
+    width: 100%;
+  }
+
+  .dispatch-page .status-dropdown-wrapper,
+  .owners-status-dropdown,
+  .dispatch-page .status-btn,
+  .owners-filter-btn,
+  .app-filter-select,
+  .comp-filter-select,
+  .pay-filter-select,
+  .role-filter-select {
+    width: 100%;
+  }
+
+  .content-left,
+  .content-right,
+  .main-chart,
+  .recent-loads,
+  .load-status,
+  .driver-status,
+  .reports-charts-row > * {
+    min-width: 0;
+  }
+
+  .status-menu,
+  .owners-filter-menu {
+    left: 0;
+    right: 0;
+    width: 100%;
+  }
+
+  .dispatch-grid {
+    min-width: 680px;
+  }
+
+  .pay-grid {
+    min-width: 720px;
+  }
+
+  .compliance-stats-grid,
+  .roles-stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Applications Cards */
+  .alert-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .app-card-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+    padding: 1.15rem;
+  }
+
+  .app-profile-box {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .app-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .app-actions > button {
+    flex: 1 1 120px;
+    justify-content: center;
+  }
+
+  .app-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+    padding: 1.15rem;
+  }
+
+  .app-docs-section {
+    padding: 1.15rem;
+  }
+
+  .app-docs-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Owner Details */
+  .profile-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.25rem;
+    padding: 1.25rem;
+  }
+
+  .profile-left {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .profile-right {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .profile-right > button {
+    flex: 1 1 140px;
+    justify-content: center;
+  }
+
+  .section-card {
+    padding: 1.15rem;
+    overflow-x: auto;
+  }
+
+  .dr-table-header,
+  .dr-row {
+    min-width: 380px;
+  }
+
+  .earn-block-flex {
+    grid-template-columns: 1fr;
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  /* Drivers / Roles / Payments / Settings Modals & Charts */
+  .form-grid,
+  .modal-details-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stripe-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.85rem;
+  }
+
+  .pay-chart-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .pay-chart-section,
+  .reports-charts-row .chart-container,
+  .main-chart,
+  .recent-loads,
+  .load-status,
+  .driver-status {
+    padding: 1.1rem;
+  }
+
+  .chart-title {
+    white-space: normal;
+  }
+
+  .notif-popover {
+    right: -10px;
+    width: min(340px, calc(100vw - 1.5rem));
+  }
+}
+
+@media (max-width: 520px) {
+  .stats-grid,
+  .summary-grid,
+  .owners-summary-bar,
+  .od-stats-grid,
+  .applications-stats-grid,
+  .pay-stats-grid,
+  .reports-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .stat-card,
+  .summary-card,
+  .owners-sum-card,
+  .od-stat-card,
+  .app-stat-card,
+  .pay-stat-card,
+  .report-stat-card {
+    padding: 1rem;
+  }
+
+  .stat-info .value,
+  .sum-value,
+  .sum-metric,
+  .od-stat-val,
+  .app-stat-val,
+  .pay-stat-val {
+    font-size: 1.35rem;
+    word-break: break-word;
+  }
+
+  .stat-trend {
+    font-size: 0.72rem;
+  }
+
+  .app-docs-list {
+    grid-template-columns: 1fr;
+  }
+
+  .load-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.45rem;
+  }
+
+  .load-meta {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .setting-row {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .admin-modal-card,
+  .edit-modal,
+  .add-modal-container,
+  .modal-card {
+    width: calc(100vw - 1.25rem);
+    max-width: 100%;
+    padding: 1.15rem;
+    max-height: 92vh;
+  }
+
+  .dispatch-create-modal {
+    padding: 0;
+  }
+
+  .dispatch-create-modal .admin-modal-header,
+  .dispatch-modal-scroll,
+  .dispatch-create-modal .admin-modal-footer {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .stats-grid,
+  .summary-grid,
+  .owners-summary-bar,
+  .od-stats-grid,
+  .applications-stats-grid,
+  .pay-stats-grid,
+  .reports-stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   DARK MODE PALETTE (body.dark-theme) — High Contrast Midnight Slate & Gold
+   ========================================================================== */
+
+body.dark-theme {
+  background-color: var(--bg-main);
+  color: var(--text-main);
+}
+
+/* Shell & Chrome */
+body.dark-theme .sidebar {
+  background-color: var(--sidebar-bg);
+  border-right: 1px solid var(--border);
+}
+
+body.dark-theme .topbar {
+  background-color: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+body.dark-theme .header-title {
+  color: var(--text-navy);
+}
+
+body.dark-theme .header-subtitle {
+  color: var(--text-muted);
+}
+
+body.dark-theme .topbar .action-btn {
+  background-color: var(--surface-elevated);
+  color: var(--text-body);
+  border: 1px solid var(--border);
+}
+
+body.dark-theme .topbar .action-btn:hover {
+  background-color: var(--surface-hover);
+  color: var(--text-navy);
+}
+
+body.dark-theme .mobile-menu-btn {
+  background-color: var(--surface-elevated);
+  border-color: var(--border);
+  color: var(--text-navy);
+}
+
+body.dark-theme .admin-popover {
+  background-color: var(--surface);
+  border-color: var(--border);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
+}
+
+body.dark-theme .notif-item.unread {
+  background-color: rgba(197, 151, 62, 0.14);
+}
+
+/* Breadcrumbs */
+body.dark-theme .breadcrumb-item a {
+  color: var(--text-muted);
+}
+
+body.dark-theme .breadcrumb-item a:hover,
+body.dark-theme .breadcrumb-item.active {
+  color: var(--text-navy);
+}
+
+body.dark-theme .separator {
+  color: var(--text-light);
+}
+
+/* Primary Cards, Panels, Sections & Tables */
+body.dark-theme .premium-card,
+body.dark-theme .stat-card,
+body.dark-theme .summary-card,
+body.dark-theme .vehicle-card,
+body.dark-theme .owners-sum-card,
+body.dark-theme .owners-table-container,
+body.dark-theme .dispatch-table-container,
+body.dark-theme .drivers-table-wrapper,
+body.dark-theme .app-stat-card,
+body.dark-theme .application-card,
+body.dark-theme .comp-stat-card,
+body.dark-theme .compliance-table-wrapper,
+body.dark-theme .pay-stat-card,
+body.dark-theme .pay-chart-section,
+body.dark-theme .pay-table-wrapper,
+body.dark-theme .role-stat-card,
+body.dark-theme .roles-table-wrapper,
+body.dark-theme .report-stat-card,
+body.dark-theme .reports-charts-row .chart-container,
+body.dark-theme .reports-table-section,
+body.dark-theme .settings-section,
+body.dark-theme .profile-card,
+body.dark-theme .od-stat-card,
+body.dark-theme .section-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.28);
+}
+
+/* Headings & Strong Metrics */
+body.dark-theme .dashboard-title,
+body.dark-theme .fleet-title,
+body.dark-theme .owners-title,
+body.dark-theme .drivers-title,
+body.dark-theme .applications-title,
+body.dark-theme .compliance-title,
+body.dark-theme .payments-title,
+body.dark-theme .roles-title,
+body.dark-theme .reports-title,
+body.dark-theme .settings-title,
+body.dark-theme .section-header h3,
+body.dark-theme .chart-header h3,
+body.dark-theme .section-title,
+body.dark-theme .table-section-title,
+body.dark-theme .chart-title,
+body.dark-theme .pay-chart-title,
+body.dark-theme .stat-info .value,
+body.dark-theme .sum-value,
+body.dark-theme .sum-metric,
+body.dark-theme .od-stat-val,
+body.dark-theme .app-stat-val,
+body.dark-theme .comp-stat-val,
+body.dark-theme .pay-stat-val,
+body.dark-theme .role-stat-val,
+body.dark-theme .report-stat-name,
+body.dark-theme .setting-label,
+body.dark-theme .profile-name,
+body.dark-theme .profile-rating,
+body.dark-theme .data-val,
+body.dark-theme .dr-name,
+body.dark-theme .earn-val,
+body.dark-theme .doc-title,
+body.dark-theme .load-route,
+body.dark-theme .load-price,
+body.dark-theme .legend-value,
+body.dark-theme .driver-name,
+body.dark-theme .dispatch-page .load-id,
+body.dark-theme .route-origin,
+body.dark-theme .rate-cell,
+body.dark-theme .v-truck-id,
+body.dark-theme .v-stat-value,
+body.dark-theme .op-name,
+body.dark-theme .metric-row,
+body.dark-theme .rev-val,
+body.dark-theme .dr-main-name,
+body.dark-theme .dr-text-val,
+body.dark-theme .dr-rating-cell,
+body.dark-theme .app-name,
+body.dark-theme .app-metric-val,
+body.dark-theme .comp-name,
+body.dark-theme .pay-id-main,
+body.dark-theme .pay-operator-name,
+body.dark-theme .pay-amount-cell,
+body.dark-theme .user-name,
+body.dark-theme .stripe-info h4,
+body.dark-theme .reports-summary-table td {
+  color: var(--text-navy);
+}
+
+/* Muted Labels, Subtitles & Table Secondary Cells */
+body.dark-theme .dashboard-subtitle,
+body.dark-theme .fleet-subtitle,
+body.dark-theme .owners-subtitle,
+body.dark-theme .drivers-subtitle,
+body.dark-theme .applications-subtitle,
+body.dark-theme .compliance-subtitle,
+body.dark-theme .payments-subtitle,
+body.dark-theme .roles-subtitle,
+body.dark-theme .reports-subtitle,
+body.dark-theme .settings-subtitle,
+body.dark-theme .stat-info .label,
+body.dark-theme .sum-label,
+body.dark-theme .od-stat-header,
+body.dark-theme .app-stat-label,
+body.dark-theme .comp-stat-label,
+body.dark-theme .pay-stat-label,
+body.dark-theme .pay-stat-sub,
+body.dark-theme .role-stat-label,
+body.dark-theme .report-stat-desc,
+body.dark-theme .setting-desc,
+body.dark-theme .back-link,
+body.dark-theme .profile-company,
+body.dark-theme .profile-meta-row,
+body.dark-theme .data-label,
+body.dark-theme .dr-num,
+body.dark-theme .earn-month,
+body.dark-theme .load-id-sub,
+body.dark-theme .dashboard-page .load-id,
+body.dark-theme .driver-location,
+body.dark-theme .legend-label,
+body.dark-theme .route-destination,
+body.dark-theme .text-gray,
+body.dark-theme .v-driver-name,
+body.dark-theme .v-location,
+body.dark-theme .v-stat-label,
+body.dark-theme .v-service-due,
+body.dark-theme .op-company,
+body.dark-theme .contact-row,
+body.dark-theme .rev-star,
+body.dark-theme .dr-sub-text,
+body.dark-theme .dr-loc-cell,
+body.dark-theme .dr-loads-cell,
+body.dark-theme .app-meta-row,
+body.dark-theme .pay-period-cell,
+body.dark-theme .pay-loads-cell,
+body.dark-theme .pay-date-cell,
+body.dark-theme .last-login-cell,
+body.dark-theme .stripe-info p,
+body.dark-theme .reports-summary-table th {
+  color: var(--text-body);
+}
+
+body.dark-theme .back-link:hover,
+body.dark-theme .doc-dl-btn:hover {
+  color: var(--text-navy);
+}
+
+/* Table Headers, Nested Containers & Dividers */
+body.dark-theme .dispatch-header,
+body.dark-theme .owners-header,
+body.dark-theme .dr-header,
+body.dark-theme .comp-header,
+body.dark-theme .pay-table-header,
+body.dark-theme .role-table-header,
+body.dark-theme .app-card-header,
+body.dark-theme .reports-summary-table thead tr {
+  background-color: var(--surface-elevated);
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+
+body.dark-theme .dispatch-grid,
+body.dark-theme .owners-grid,
+body.dark-theme .dr-grid,
+body.dark-theme .comp-grid,
+body.dark-theme .pay-grid,
+body.dark-theme .role-grid,
+body.dark-theme .load-item,
+body.dark-theme .driver-item,
+body.dark-theme .data-row,
+body.dark-theme .dr-row,
+body.dark-theme .dr-table-header,
+body.dark-theme .doc-row,
+body.dark-theme .app-metrics-grid,
+body.dark-theme .app-docs-section,
+body.dark-theme .setting-row,
+body.dark-theme .reports-summary-table th,
+body.dark-theme .reports-summary-table td {
+  border-color: var(--border-subtle);
+}
+
+body.dark-theme .v-divider {
+  border-top-color: var(--border);
+}
+
+body.dark-theme .dispatch-row:hover,
+body.dark-theme .owners-row:hover,
+body.dark-theme .dr-row:hover,
+body.dark-theme .comp-row:hover,
+body.dark-theme .pay-row:hover,
+body.dark-theme .role-row:hover,
+body.dark-theme .clickable-row:hover {
+  background-color: var(--surface-hover);
+}
+
+body.dark-theme .driver-avatar-circle,
+body.dark-theme .dr-avatar-md,
+body.dark-theme .dr-avatar,
+body.dark-theme .comp-avatar,
+body.dark-theme .v-progress-container,
+body.dark-theme .earn-box,
+body.dark-theme .doc-icon-box,
+body.dark-theme .text-block-content,
+body.dark-theme .modal-detail-item,
+body.dark-theme .dispatch-detail-grid {
+  background-color: var(--surface-elevated);
+  border-color: var(--border);
+  color: var(--text-navy);
+}
+
+body.dark-theme .text-block-content {
+  color: var(--text-body);
+}
+
+/* Search Bars, Inputs, Selects & Action Buttons */
+body.dark-theme .search-container,
+body.dark-theme .status-btn,
+body.dark-theme .owners-search-box,
+body.dark-theme .owners-filter-btn,
+body.dark-theme .search-input-box,
+body.dark-theme .app-search-box,
+body.dark-theme .app-filter-select,
+body.dark-theme .comp-search-box,
+body.dark-theme .comp-filter-select,
+body.dark-theme .pay-search-box,
+body.dark-theme .pay-filter-select,
+body.dark-theme .pay-period-select,
+body.dark-theme .role-search-box,
+body.dark-theme .role-filter-select,
+body.dark-theme .admin-modal-field input,
+body.dark-theme .admin-modal-field select,
+body.dark-theme .admin-modal-field textarea,
+body.dark-theme .form-input,
+body.dark-theme .form-group input,
+body.dark-theme .form-group select {
+  background-color: var(--input-bg);
+  border-color: var(--input-border);
+  color: var(--text-navy);
+}
+
+body.dark-theme .search-input,
+body.dark-theme .search-input-box input,
+body.dark-theme .app-search-box input,
+body.dark-theme .comp-search-box input,
+body.dark-theme .pay-search-box input,
+body.dark-theme .role-search-box input {
+  color: var(--text-navy);
+}
+
+body.dark-theme input::placeholder,
+body.dark-theme textarea::placeholder {
+  color: var(--text-muted);
+}
+
+body.dark-theme option {
+  background-color: var(--surface);
+  color: var(--text-navy);
+}
+
+body.dark-theme .btn-export,
+body.dark-theme .btn-export-pay,
+body.dark-theme .btn-outline,
+body.dark-theme .btn-cancel,
+body.dark-theme .btn-modal-cancel,
+body.dark-theme .modal-btn-secondary,
+body.dark-theme .admin-btn-secondary,
+body.dark-theme .modal-close,
+body.dark-theme .admin-modal-close {
+  background-color: var(--surface-elevated);
+  border-color: var(--input-border);
+  color: var(--text-body);
+}
+
+body.dark-theme .btn-export:hover,
+body.dark-theme .btn-export-pay:hover,
+body.dark-theme .btn-outline:hover,
+body.dark-theme .btn-cancel:hover,
+body.dark-theme .btn-modal-cancel:hover,
+body.dark-theme .modal-btn-secondary:hover,
+body.dark-theme .admin-btn-secondary:hover {
+  background-color: var(--surface-hover);
+  color: var(--text-navy);
+}
+
+body.dark-theme .dispatch-page .action-btn.view {
+  background-color: var(--surface-elevated);
+  color: var(--text-navy);
+  border: 1px solid var(--border);
+}
+
+body.dark-theme .dispatch-page .action-btn.view:hover {
+  background-color: var(--surface-hover);
+}
+
+body.dark-theme .dispatch-page .action-btn.assign {
+  background-color: rgba(197, 151, 62, 0.16);
+  color: #FBBF24;
+  border: 1px solid rgba(197, 151, 62, 0.35);
+}
+
+body.dark-theme .dispatch-page .action-btn.assign:hover {
+  background-color: rgba(197, 151, 62, 0.25);
+}
+
+body.dark-theme .roles-page .action-btn.edit:hover {
+  color: var(--text-navy);
+}
+
+body.dark-theme .status-menu,
+body.dark-theme .owners-filter-menu {
+  background-color: #1E293B !important;
+  border: 1px solid #334155;
+}
+
+body.dark-theme .btn-signout-large {
+  background-color: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #F87171;
+}
+
+body.dark-theme .btn-signout-large:hover {
+  background-color: rgba(239, 68, 68, 0.2);
+}
+
+body.dark-theme .slider {
+  background-color: #334155;
+}
+
+/* Modals */
+body.dark-theme .admin-modal-overlay,
+body.dark-theme .modal-overlay {
+  background-color: rgba(2, 6, 23, 0.72);
+}
+
+body.dark-theme .admin-modal-card,
+body.dark-theme .add-modal-container,
+body.dark-theme .edit-modal,
+body.dark-theme .modal-card,
+body.dark-theme .modal-footer {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+}
+
+body.dark-theme .admin-modal-header,
+body.dark-theme .modal-header,
+body.dark-theme .admin-modal-footer,
+body.dark-theme .modal-footer,
+body.dark-theme .modal-actions,
+body.dark-theme .dispatch-section-label {
+  border-color: var(--border);
+}
+
+body.dark-theme .dispatch-create-modal .admin-modal-header,
+body.dark-theme .dispatch-create-modal .admin-modal-footer {
+  background: var(--surface-elevated);
+}
+
+body.dark-theme .admin-modal-header h3,
+body.dark-theme .modal-title,
+body.dark-theme .modal-header h2,
+body.dark-theme .admin-modal-field label,
+body.dark-theme .form-label,
+body.dark-theme .form-group label,
+body.dark-theme .modal-detail-val {
+  color: var(--text-navy);
+}
+
+body.dark-theme .modal-subtitle,
+body.dark-theme .modal-sub,
+body.dark-theme .form-section-title,
+body.dark-theme .modal-detail-label {
+  color: var(--text-muted);
+}
+
+/* Badges, Icon Chips & Alert Banners (Dark-Safe Tinted Pills) */
+body.dark-theme .status-badge.in-transit,
+body.dark-theme .status-badge.on-route,
+body.dark-theme .status-active,
+body.dark-theme .status-badge.active,
+body.dark-theme .status-badge.approved,
+body.dark-theme .status-active-r,
+body.dark-theme .pill-compliant,
+body.dark-theme .payout-current,
+body.dark-theme .pay-status-completed,
+body.dark-theme .eta-delivered,
+body.dark-theme .doc-verified,
+body.dark-theme .icon-green,
+body.dark-theme .icon-green-app,
+body.dark-theme .comp-icon-success,
+body.dark-theme .icon-green-pay,
+body.dark-theme .status-btn.status-btn-active-selected {
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #34D399;
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+body.dark-theme .status-badge.available,
+body.dark-theme .status-idle,
+body.dark-theme .pill-dispatcher,
+body.dark-theme .pill-driver,
+body.dark-theme .icon-blue,
+body.dark-theme .icon-blue-app,
+body.dark-theme .icon-cyan-app,
+body.dark-theme .icon-blue-pay,
+body.dark-theme .icon-blue-role {
+  background-color: rgba(59, 130, 246, 0.16);
+  color: #60A5FA;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+body.dark-theme .status-badge.resting,
+body.dark-theme .status-badge.pending,
+body.dark-theme .status-pending-verification,
+body.dark-theme .status-badge.pending-review,
+body.dark-theme .status-badge.pending-documents,
+body.dark-theme .pill-warning,
+body.dark-theme .pill-owner,
+body.dark-theme .payout-pending,
+body.dark-theme .pay-status-pending,
+body.dark-theme .eta-pending,
+body.dark-theme .icon-orange-app,
+body.dark-theme .comp-icon-warning,
+body.dark-theme .icon-orange-pay,
+body.dark-theme .icon-gold,
+body.dark-theme .icon-gold-alt,
+body.dark-theme .icon-orange,
+body.dark-theme .icon-brown,
+body.dark-theme .icon-gold-role,
+body.dark-theme .title-icon-box,
+body.dark-theme .modal-banner-pending {
+  background-color: rgba(245, 158, 11, 0.16);
+  color: #FBBF24;
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+body.dark-theme .modal-banner-completed {
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #34D399;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+body.dark-theme .status-suspended,
+body.dark-theme .status-badge.rejected,
+body.dark-theme .status-suspended-r,
+body.dark-theme .pill-danger,
+body.dark-theme .payout-hold,
+body.dark-theme .pay-status-failed,
+body.dark-theme .doc-missing,
+body.dark-theme .comp-icon-danger,
+body.dark-theme .icon-red-pay,
+body.dark-theme .modal-banner-failed,
+body.dark-theme .admin-error-banner,
+body.dark-theme .rejection-reason {
+  background-color: rgba(239, 68, 68, 0.16);
+  color: #F87171;
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+body.dark-theme .status-btn.status-btn-suspended-selected {
+  background-color: rgba(239, 68, 68, 0.16);
+  color: #F87171;
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+body.dark-theme .rejection-title,
+body.dark-theme .rejection-text,
+body.dark-theme .pay-failed-note {
+  color: #FCA5A5;
+}
+
+body.dark-theme .status-badge.assigned,
+body.dark-theme .status-badge.offline,
+body.dark-theme .status-badge.delivered,
+body.dark-theme .status-parked,
+body.dark-theme .status-inactive-r,
+body.dark-theme .eta-na {
+  background-color: rgba(148, 163, 184, 0.16);
+  color: #CBD5E1;
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+body.dark-theme .pill-admin,
+body.dark-theme .icon-purple,
+body.dark-theme .icon-purple-role,
+body.dark-theme .pay-status-processing,
+body.dark-theme .eta-soon,
+body.dark-theme .modal-banner-processing {
+  background-color: rgba(139, 92, 246, 0.18);
+  color: #C4B5FD;
+  border-color: rgba(139, 92, 246, 0.35);
+}
+
+body.dark-theme .dot-success {
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2);
+}
+
+body.dark-theme .dot-warning {
+  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.2);
+}
+
+body.dark-theme .dot-danger {
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.2);
+}
+
+body.dark-theme .alert-banner {
+  background-color: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+body.dark-theme .alert-icon-box {
+  background-color: rgba(245, 158, 11, 0.2);
+  color: #FBBF24;
+}
+
+body.dark-theme .alert-title {
+  color: #FDE68A;
+}
+
+body.dark-theme .alert-text {
+  color: #FCD34D;
+}
+
+body.dark-theme .admin-feedback-banner {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #6EE7B7;
+}
+
+body.dark-theme .alert-card.danger {
+  background-color: rgba(239, 68, 68, 0.14);
+  color: #FCA5A5;
+  border: 1px solid rgba(239, 68, 68, 0.28);
+}
+
+body.dark-theme .alert-card.warning {
+  background-color: rgba(245, 158, 11, 0.14);
+  color: #FDE68A;
+  border: 1px solid rgba(245, 158, 11, 0.28);
+}
+
+body.dark-theme .alert-card.success {
+  background-color: rgba(16, 185, 129, 0.14);
+  color: #6EE7B7;
+  border: 1px solid rgba(16, 185, 129, 0.28);
+}
+
+body.dark-theme .alert-icon-wrapper {
+  background-color: rgba(15, 23, 42, 0.55);
+}
+
+body.dark-theme .stripe-banner {
+  background: linear-gradient(135deg, rgba(99, 91, 255, 0.18) 0%, rgba(16, 185, 129, 0.12) 100%);
+  border-color: rgba(99, 91, 255, 0.35);
+}
+
+body.dark-theme .stripe-info a {
+  color: #A5B4FC;
+}
+
+body.dark-theme .pay-tooltip {
+  background: #1E293B;
+  border: 1px solid #334155;
+  color: #F8FAFC;
+}
+
+body.dark-theme .v-truck-circle {
+  background-color: #1E293B;
+  border: 1px solid #334155;
+  color: #F8FAFC;
+}
+
+/* Recharts Dark-Mode Safeguards */
+body.dark-theme .recharts-cartesian-axis-tick-value {
+  fill: #94A3B8;
+}
