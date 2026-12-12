@@ -7,6 +7,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 1.5rem;
   margin-bottom: 2rem;
 }
@@ -121,7 +122,7 @@
   background-color: #FFFFFF;
   border-radius: 16px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .dispatch-grid {
@@ -262,5 +263,17 @@
   }
   .distance-cell, .equipment-cell, .rate-cell {
     display: none;
+  }
+}
+
+.dispatch-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0 1rem;
+}
+
+@media (max-width: 640px) {
+  .dispatch-modal-grid {
+    grid-template-columns: 1fr;
   }
 }

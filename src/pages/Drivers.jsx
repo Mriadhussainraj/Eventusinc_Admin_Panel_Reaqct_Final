@@ -257,9 +257,9 @@ const Drivers = () => {
                 <div className="form-section-title">Assignment &amp; Equipment</div>
                 <div className="form-grid">
                   <div className="form-group form-full">
-                    <label className="form-label">Assigned Owner Operator *</label>
+                    <label className="form-label">Assigned Owner Operator <span style={{ color: '#94A3B8', fontWeight: 400 }}>(optional)</span></label>
                     <select name="operator" className="form-input" value={formData.operator} onChange={handleInputChange}>
-                      <option value="">Select owner operator...</option>
+                      <option value="">Platform Pool (Available to all Owner-Operators)</option>
                       {ownerOptions.map((opt) => (
                         <option key={opt.value} value={opt.value}>{opt.label}</option>
                       ))}

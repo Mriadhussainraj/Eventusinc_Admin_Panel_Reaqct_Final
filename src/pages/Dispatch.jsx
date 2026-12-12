@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Search, ChevronDown, Check, Eye, UserPlus, ArrowRight, X } from 'lucide-react';
+import { Search, ChevronDown, Check, Eye, UserPlus, ArrowRight, X, Plus } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
 import adminApi from '../services/adminApi';
 import { useAdminAuth } from '../context/adminAuthState';
@@ -17,6 +17,26 @@ const Dispatch = () => {
   const [assignModalLoad, setAssignModalLoad] = useState(null);
   const [selectedDriverId, setSelectedDriverId] = useState('');
   const [detailLoad, setDetailLoad] = useState(null);
+  const [owners, setOwners] = useState([]);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [creatingLoad, setCreatingLoad] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    origin: '',
+    destination: '',
+    pickupAddress: '',
+    pickupTime: 'Tomorrow, 08:00 AM',
+    dropoffAddress: '',
+    dropoffTime: 'Next Day, 04:00 PM',
+    commodity: 'General Freight',
+    weight: '24,000 lbs',
+    equipment: 'Dry Van',
+    distanceMiles: '350',
+    totalAmount: '',
+    ownerId: '',
+    driverId: '',
+    status: 'Available',
+  });
   const [feedback, setFeedback] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
 
@@ -27,18 +47,87 @@ const Dispatch = () => {
   useEffect(() => {
     if (!isAuthenticated) return;
     let cancelled = false;
-    adminApi
-      .getLoads({ status: selectedStatus, search: searchQuery })
-      .then((res) => {
+    Promise.all([
+      adminApi.getLoads({ status: selectedStatus, search: searchQuery }),
+      adminApi.getOwners().catch(() => ({ owners: [] })),
+    ])
+      .then(([res, ownerRes]) => {
         if (cancelled) return;
         if (Array.isArray(res.loads)) setLoads(res.loads);
         if (Array.isArray(res.assignableDrivers)) setAssignableDrivers(res.assignableDrivers);
+        if (Array.isArray(ownerRes?.owners)) setOwners(ownerRes.owners);
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
   }, [isAuthenticated, selectedStatus, searchQuery, reloadTick]);
+
+  const handleOpenCreateModal = () => {
+    setCreateError('');
+    setCreateForm({
+      origin: '',
+      destination: '',
+      pickupAddress: '',
+      pickupTime: 'Tomorrow, 08:00 AM',
+      dropoffAddress: '',
+      dropoffTime: 'Next Day, 04:00 PM',
+      commodity: 'General Freight',
+      weight: '24,000 lbs',
+      equipment: 'Dry Van',
+      distanceMiles: '350',
+      totalAmount: '',
+      ownerId: '',
+      driverId: '',
+      status: 'Available',
+    });
+    setShowCreateModal(true);
+  };
+
+  const handleCreateLoad = async (e) => {
+    e.preventDefault();
+    setCreateError('');
+    const origin = createForm.origin.trim();
+    const destination = createForm.destination.trim();
+    const totalAmount = Number(createForm.totalAmount);
+    const distanceMiles = Number(createForm.distanceMiles || 350);
+
+    if (!origin || !destination || !Number.isFinite(totalAmount) || totalAmount <= 0) {
+      setCreateError('Origin, destination, and a positive total rate are required.');
+      return;
+    }
+
+    setCreatingLoad(true);
+    try {
+      const payload = {
+        origin,
+        destination,
+        pickupAddress: createForm.pickupAddress.trim() || undefined,
+        pickupTime: createForm.pickupTime.trim() || undefined,
+        dropoffAddress: createForm.dropoffAddress.trim() || undefined,
+        dropoffTime: createForm.dropoffTime.trim() || undefined,
+        commodity: createForm.commodity.trim() || 'General Freight',
+        weight: createForm.weight.trim() || undefined,
+        equipment: createForm.equipment,
+        distanceMiles: Number.isFinite(distanceMiles) && distanceMiles > 0 ? distanceMiles : 350,
+        totalAmount,
+        ownerId: createForm.ownerId || undefined,
+        driverId: createForm.driverId || undefined,
+        status: createForm.driverId ? 'Assigned' : createForm.status,
+      };
+      const res = await adminApi.createLoad(payload);
+      setFeedback(
+        res.message ||
+          `Load ${res.load?.loadId || ''} created${createForm.driverId ? ' and assigned' : ' and posted'}`
+      );
+      setShowCreateModal(false);
+      await fetchLoads();
+    } catch (err) {
+      setCreateError(err.message || 'Failed to create load');
+    } finally {
+      setCreatingLoad(false);
+    }
+  };
 
   const handleOpenAssign = (load) => {
     setAssignModalLoad(load);
@@ -96,9 +185,20 @@ const Dispatch = () => {
   return (
     <>
       <div className="dispatch-page fade-in">
-        <div className="page-header">
-          <h2 className="dashboard-title">Dispatch Management</h2>
-          <p className="dashboard-subtitle">Manage and assign loads to drivers</p>
+        <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+          <div>
+            <h2 className="dashboard-title">Dispatch Management</h2>
+            <p className="dashboard-subtitle">Manage and assign loads to drivers</p>
+          </div>
+          {isAuthenticated && (
+            <button
+              className="admin-btn-primary"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.75rem 1.25rem' }}
+              onClick={handleOpenCreateModal}
+            >
+              <Plus size={18} /> Create Load
+            </button>
+          )}
         </div>
 
         {feedback && (
@@ -259,9 +359,14 @@ const Dispatch = () => {
               <div><strong>Rate:</strong> {detailLoad.rate}</div>
               <div><strong>Distance:</strong> {detailLoad.distance}</div>
               <div><strong>Equipment:</strong> {detailLoad.equip}</div>
+              <div><strong>Commodity:</strong> {detailLoad.commodity || 'General Freight'}</div>
+              <div><strong>Weight:</strong> {detailLoad.weight || '-'}</div>
               <div><strong>Driver:</strong> {detailLoad.driver || 'Unassigned'}</div>
-              <div><strong>Pickup:</strong> {detailLoad.pickup?.city || detailLoad.origin}</div>
-              <div><strong>Dropoff:</strong> {detailLoad.dropoff?.city || detailLoad.dest}</div>
+              <div><strong>Pickup:</strong> {detailLoad.pickup?.address ? `${detailLoad.pickup.address}, ` : ''}{detailLoad.pickup?.city || detailLoad.origin}</div>
+              <div><strong>Dropoff:</strong> {detailLoad.dropoff?.address ? `${detailLoad.dropoff.address}, ` : ''}{detailLoad.dropoff?.city || detailLoad.dest}</div>
+              {detailLoad.podDocument?.fileName && (
+                <div style={{ gridColumn: '1 / -1' }}><strong>POD Document:</strong> {detailLoad.podDocument.fileName}</div>
+              )}
             </div>
             <div className="admin-modal-field">
               <label>Update Load Status</label>
@@ -287,6 +392,184 @@ const Dispatch = () => {
               )}
               <button type="button" className="admin-btn-secondary" onClick={() => setDetailLoad(null)}>Close</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {showCreateModal && (
+        <div className="admin-modal-overlay" onClick={() => setShowCreateModal(false)}>
+          <div className="admin-modal-card" style={{ maxWidth: '640px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="admin-modal-header">
+              <div>
+                <h3>Create &amp; Post New Load</h3>
+                <p style={{ fontSize: '0.84rem', color: '#64748B' }}>
+                  Post an available load for Owner-Operators or dispatch directly to a Driver
+                </p>
+              </div>
+              <button className="admin-modal-close" onClick={() => setShowCreateModal(false)}><X size={16} /></button>
+            </div>
+            <form onSubmit={handleCreateLoad}>
+              {createError && <div className="admin-error-banner">{createError}</div>}
+              <div className="dispatch-modal-grid">
+                <div className="admin-modal-field">
+                  <label>Pickup City / Origin *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Dallas, TX"
+                    value={createForm.origin}
+                    onChange={(e) => setCreateForm((p) => ({ ...p, origin: e.target.value }))}
+                  />
+                </div>
+                <div className="admin-modal-field">
+                  <label>Delivery City / Destination *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Houston, TX"
+                    value={createForm.destination}
+                    onChange={(e) => setCreateForm((p) => ({ ...p, destination: e.target.value }))}
+                  />
+                </div>
+                <div className="admin-modal-field">
+                  <label>Pickup Address</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 1200 Industrial Blvd"
+                    value={createForm.pickupAddress}
+                    onChange={(e) => setCreateForm((p) => ({ ...p, pickupAddress: e.target.value }))}
+                  />
+                </div>
+                <div className="admin-modal-field">
+                  <label>Delivery Address</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 4500 Commerce Pkwy"
+                    value={createForm.dropoffAddress}
+                    onChange={(e) => setCreateForm((p) => ({ ...p, dropoffAddress: e.target.value }))}
+                  />
+                </div>
+                <div className="admin-modal-field">
+                  <label>Pickup Schedule</label>
+                  <input
+                    type="text"
+                    value={createForm.pickupTime}
+                    onChange={(e) => setCreateForm((p) => ({ ...p, pickupTime: e.target.value }))}
+                  />
+                </div>
+                <div className="admin-modal-field">
+                  <label>Delivery Schedule</label>
+                  <input
+                    type="text"
+                    value={createForm.dropoffTime}
+                    onChange={(e) => setCreateForm((p) => ({ ...p, dropoffTime: e.target.value }))}
+                  />
+                </div>
+                <div className="admin-modal-field">
+                  <label>Cargo / Commodity *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Palletized Electronics"
+                    value={createForm.commodity}
+                    onChange={(e) => setCreateForm((p) => ({ ...p, commodity: e.target.value }))}
+                  />
+                </div>
+                <div className="admin-modal-field">
+                  <label>Weight</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 24,000 lbs"
+                    value={createForm.weight}
+                    onChange={(e) => setCreateForm((p) => ({ ...p, weight: e.target.value }))}
+                  />
+                </div>
+                <div className="admin-modal-field">
+                  <label>Equipment Type *</label>
+                  <select
+                    value={createForm.equipment}
+                    onChange={(e) => setCreateForm((p) => ({ ...p, equipment: e.target.value }))}
+                  >
+                    <option value="Dry Van">Dry Van</option>
+                    <option value="Reefer">Reefer</option>
+                    <option value="Flatbed">Flatbed</option>
+                    <option value="Step Deck">Step Deck</option>
+                    <option value="Lowboy">Lowboy</option>
+                    <option value="Tanker">Tanker</option>
+                    <option value="Auto Carrier">Auto Carrier</option>
+                    <option value="Box Truck">Box Truck</option>
+                  </select>
+                </div>
+                <div className="admin-modal-field">
+                  <label>Distance (miles) *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={createForm.distanceMiles}
+                    onChange={(e) => setCreateForm((p) => ({ ...p, distanceMiles: e.target.value }))}
+                  />
+                </div>
+                <div className="admin-modal-field">
+                  <label>Total Rate ($) *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    required
+                    placeholder="e.g. 1850"
+                    value={createForm.totalAmount}
+                    onChange={(e) => setCreateForm((p) => ({ ...p, totalAmount: e.target.value }))}
+                  />
+                </div>
+                <div className="admin-modal-field">
+                  <label>Load Status</label>
+                  <select
+                    value={createForm.driverId ? 'Assigned' : createForm.status}
+                    disabled={Boolean(createForm.driverId)}
+                    onChange={(e) => setCreateForm((p) => ({ ...p, status: e.target.value }))}
+                  >
+                    <option value="Available">Available</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Assigned">Assigned</option>
+                  </select>
+                </div>
+                <div className="admin-modal-field">
+                  <label>Responsible Owner-Operator</label>
+                  <select
+                    value={createForm.ownerId}
+                    onChange={(e) => setCreateForm((p) => ({ ...p, ownerId: e.target.value }))}
+                  >
+                    <option value="">Open Load Board (Any Owner-Operator)</option>
+                    {owners.map((op) => (
+                      <option key={op._id || op.id} value={op._id || op.id}>
+                        {op.name} {op.company ? `— ${op.company}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="admin-modal-field">
+                  <label>Assign Driver (Optional)</label>
+                  <select
+                    value={createForm.driverId}
+                    onChange={(e) => setCreateForm((p) => ({ ...p, driverId: e.target.value }))}
+                  >
+                    <option value="">Leave Unassigned (Owner-Operator selects driver)</option>
+                    {assignableDrivers.map((d) => (
+                      <option key={d.id || d.driverCode} value={d.id || d.driverCode}>
+                        {d.name} ({d.truckId || d.driverCode})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="admin-modal-footer">
+                <button type="button" className="admin-btn-secondary" onClick={() => setShowCreateModal(false)}>Cancel</button>
+                <button type="submit" className="admin-btn-primary" disabled={creatingLoad}>
+                  {creatingLoad ? 'Creating...' : 'Create Load'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

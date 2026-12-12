@@ -142,7 +142,7 @@
   background-color: #FFFFFF;
   border-radius: 16px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .comp-grid {
