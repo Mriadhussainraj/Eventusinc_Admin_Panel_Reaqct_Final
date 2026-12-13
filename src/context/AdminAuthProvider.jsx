@@ -147,8 +147,8 @@ const AdminAuthProvider = ({ children }) => {
   }, [adminUser, handleSessionInvalidated]);
 
   const login = useCallback(
-    async (email, password) => {
-      const res = await adminApi.login(email, password);
+    async (email, password, rememberMe = false) => {
+      const res = await adminApi.login(email, password, rememberMe);
       if (!res.token || (res.user?.role && res.user.role !== 'Admin')) {
         setAdminToken('');
         throw new Error('Admin role account is required to access this portal');

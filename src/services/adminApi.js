@@ -118,15 +118,19 @@ export const adminApi = {
   baseUrl: API_BASE_URL,
 
   // Auth & TopBar
-  async login(email, password) {
+  async login(email, password, rememberMe = false) {
     const data = await request('/auth/login', {
       method: 'POST',
-      body: { email, password, role: 'Admin', platform: 'web', deviceName: 'Eventus Admin Web' },
+      body: { email, password, rememberMe, role: 'Admin', platform: 'web', deviceName: 'Eventus Admin Web' },
       skipAuthRedirect: true,
     });
     if (data.token) setAdminToken(data.token, data.refreshToken || '');
     return data;
   },
+  forgotPassword: (email) =>
+    request('/auth/forgot-password', { method: 'POST', body: { email }, skipAuthRedirect: true }),
+  resetPassword: (payload) =>
+    request('/auth/reset-password', { method: 'POST', body: payload, skipAuthRedirect: true }),
   async logout() {
     const refreshToken = getAdminRefreshToken();
     try {
