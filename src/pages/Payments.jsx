@@ -3,7 +3,8 @@ import {
   Search, Download, ExternalLink, DollarSign,
   CheckCircle2, Clock, AlertTriangle, TrendingUp,
   Calendar, Eye, CreditCard, Activity, X,
-  MapPin, Truck, User, Hash, ArrowRight, Timer
+  MapPin, Truck, User, Hash, ArrowRight, Timer,
+  Plus, ShieldCheck, History
 } from 'lucide-react';
 import {
   XAxis, YAxis, CartesianGrid,
@@ -93,21 +94,59 @@ const getEtaClass = (status) => {
   return 'eta-pending';
 };
 
+const formatMoney = (value) =>
+  `$${Number(value || 0).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+
 /* ─── Detail Modal ─── */
-function DetailModal({ payout, onClose, onAction }) {
+function DetailModal({ payout, onClose, onAction, onUpdateSettlement }) {
+  const [detentionInput, setDetentionInput] = useState(String(payout.detentionCharge ?? 0));
+  const [noteInput, setNoteInput] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setDetentionInput(String(payout.detentionCharge ?? 0));
+    setNoteInput('');
+  }, [payout]);
+
   useEffect(() => {
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = ''; };
   }, []);
 
+  const isLockedPaid = payout.status === 'Completed' || payout.approvalStatus === 'Paid';
+  const grossPay = Number(payout.grossPay ?? payout.amount ?? 0);
+  const feePercent = Number(payout.dispatchFeePercent ?? 10);
+  const dispatchFee = Number(payout.dispatchFee ?? +(grossPay * (feePercent / 100)).toFixed(2));
+  const parsedDetention = Math.max(0, Number(detentionInput || 0) || 0);
+  const previewFinal = +(grossPay - dispatchFee + parsedDetention).toFixed(2);
+  const historyList = Array.isArray(payout.settlementHistory) ? payout.settlementHistory : [];
+
+  const handleSettlementSave = async (actionOverride = null) => {
+    setSaving(true);
+    try {
+      await onUpdateSettlement(payout, {
+        detentionCharge: parsedDetention,
+        note: noteInput.trim(),
+        ...(actionOverride ? { action: actionOverride } : {}),
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-card" onClick={e => e.stopPropagation()}>
+      <div className="modal-card" style={{ maxWidth: '640px', maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
         {/* Header */}
         <div className="modal-header">
           <div>
-            <h3 className="modal-title">Payout Details</h3>
-            <p className="modal-sub">{payout.id} · {payout.sub}</p>
+            <h3 className="modal-title">Settlement &amp; Payout Details</h3>
+            <p className="modal-sub">
+              {payout.id} · {payout.sub}{payout.loadId ? ` · Load ${payout.loadId}` : ''}
+            </p>
           </div>
           <button className="modal-close" onClick={onClose}><X size={18} /></button>
         </div>
@@ -116,6 +155,9 @@ function DetailModal({ payout, onClose, onAction }) {
         <div className={`modal-status-banner modal-banner-${payout.status.toLowerCase()}`}>
           {getStatusIcon(payout.status)}
           <span>{payout.status}</span>
+          <span style={{ marginLeft: '0.5rem', fontWeight: 700, fontSize: '0.8rem' }}>
+            ({payout.approvalStatus || 'Pending Approval'})
+          </span>
           {payout.failNote && <span className="modal-fail-note">— {payout.failNote}</span>}
         </div>
 
@@ -159,8 +201,8 @@ function DetailModal({ payout, onClose, onAction }) {
           <div className="modal-detail-item">
             <DollarSign size={14} className="modal-detail-icon" />
             <div>
-              <p className="modal-detail-label">Amount</p>
-              <p className="modal-detail-val modal-amount">${payout.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>
+              <p className="modal-detail-label">Final Settlement</p>
+              <p className="modal-detail-val modal-amount">{formatMoney(previewFinal)}</p>
             </div>
           </div>
           <div className="modal-detail-item">
@@ -179,23 +221,279 @@ function DetailModal({ payout, onClose, onAction }) {
           </div>
         </div>
 
-        {/* Actions */}
-        <div className="modal-actions" style={{ flexWrap: 'wrap' }}>
-          <button className="modal-btn-secondary" onClick={onClose}>Close</button>
-          {payout.status === 'Failed' && (
-            <button className="modal-btn-secondary" onClick={() => onAction(payout, 'retry')}>
-              Retry Payout
-            </button>
+        {/* Settlement Breakdown */}
+        <div
+          style={{
+            marginTop: '1rem',
+            padding: '0.9rem 1rem',
+            borderRadius: '10px',
+            border: '1px solid var(--border, #E2E8F0)',
+            background: 'var(--bg-subtle, rgba(148,163,184,0.08))',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
+            <strong style={{ fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <ShieldCheck size={15} /> Settlement Breakdown ({feePercent}% Dispatch Fee)
+            </strong>
+            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: isLockedPaid ? '#10B981' : '#D97706' }}>
+              {isLockedPaid ? 'Paid & Locked' : (payout.approvalStatus || 'Pending Approval')}
+            </span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '0.55rem', fontSize: '0.82rem' }}>
+            <div>
+              <div style={{ opacity: 0.7 }}>Gross Pay</div>
+              <div style={{ fontWeight: 700 }}>{formatMoney(grossPay)}</div>
+            </div>
+            <div>
+              <div style={{ opacity: 0.7 }}>{feePercent}% Dispatch Fee</div>
+              <div style={{ fontWeight: 700, color: '#EF4444' }}>-{formatMoney(dispatchFee)}</div>
+            </div>
+            <div>
+              <div style={{ opacity: 0.7 }}>Detention Charge</div>
+              <div style={{ fontWeight: 700, color: '#10B981' }}>+{formatMoney(parsedDetention)}</div>
+            </div>
+            <div>
+              <div style={{ opacity: 0.7 }}>Final Settlement</div>
+              <div style={{ fontWeight: 800 }}>{formatMoney(previewFinal)}</div>
+            </div>
+          </div>
+
+          {!isLockedPaid && (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: '0.6rem', marginTop: '0.75rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.74rem', marginBottom: '0.2rem', opacity: 0.8 }}>
+                  Detention Charge ($)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={detentionInput}
+                  onChange={(e) => setDetentionInput(e.target.value)}
+                  style={{ width: '100%', padding: '0.42rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border, #CBD5E1)' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.74rem', marginBottom: '0.2rem', opacity: 0.8 }}>
+                  Adjustment / Approval Note
+                </label>
+                <input
+                  type="text"
+                  placeholder="Optional detention or review note..."
+                  value={noteInput}
+                  onChange={(e) => setNoteInput(e.target.value)}
+                  style={{ width: '100%', padding: '0.42rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border, #CBD5E1)' }}
+                />
+              </div>
+            </div>
           )}
-          {(payout.status === 'Pending' || payout.status === 'Processing') && (
-            <button className="modal-btn-secondary" onClick={() => onAction(payout, 'complete')}>
-              Approve &amp; Complete
-            </button>
+        </div>
+
+        {/* Settlement History */}
+        {historyList.length > 0 && (
+          <div
+            style={{
+              marginTop: '0.85rem',
+              padding: '0.75rem 0.9rem',
+              borderRadius: '10px',
+              border: '1px solid var(--border, #E2E8F0)',
+              maxHeight: '140px',
+              overflowY: 'auto',
+            }}
+          >
+            <div style={{ fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.45rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <History size={14} /> Settlement History
+            </div>
+            {historyList.slice().reverse().map((h, idx) => (
+              <div
+                key={`${h.timestamp || idx}-${idx}`}
+                style={{
+                  fontSize: '0.76rem',
+                  padding: '0.3rem 0',
+                  borderBottom: idx < historyList.length - 1 ? '1px solid var(--border, rgba(148,163,184,0.2))' : 'none',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: '0.5rem',
+                }}
+              >
+                <span>
+                  <strong>{h.action}</strong> ({h.approvalStatus}) {h.note ? `— ${h.note}` : ''}
+                </span>
+                <span style={{ whiteSpace: 'nowrap', opacity: 0.8 }}>
+                  {formatMoney(h.finalSettlement)} · {h.timestamp ? new Date(h.timestamp).toLocaleDateString() : ''}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Actions */}
+        <div className="modal-actions" style={{ flexWrap: 'wrap', gap: '0.5rem', marginTop: '1rem' }}>
+          <button className="modal-btn-secondary" onClick={onClose}>Close</button>
+          {!isLockedPaid && (
+            <>
+              <button className="modal-btn-secondary" disabled={saving} onClick={() => handleSettlementSave(null)}>
+                Save Detention
+              </button>
+              <button className="modal-btn-secondary" disabled={saving} onClick={() => handleSettlementSave('approve')}>
+                Approve Settlement
+              </button>
+              <button className="modal-btn-secondary" disabled={saving} onClick={() => handleSettlementSave('reject')}>
+                Reject
+              </button>
+              {payout.status === 'Failed' && (
+                <button className="modal-btn-secondary" disabled={saving} onClick={() => onAction(payout, 'retry')}>
+                  Retry Payout
+                </button>
+              )}
+              {(payout.status === 'Pending' || payout.status === 'Processing') && (
+                <button className="modal-btn-secondary" disabled={saving} onClick={() => onAction(payout, 'complete')}>
+                  Mark Paid
+                </button>
+              )}
+            </>
           )}
           <button className="modal-btn-primary" onClick={() => window.open('https://dashboard.stripe.com', '_blank')}>
             <CreditCard size={14} /> View in Stripe <ArrowRight size={14} />
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function CreateSettlementModal({ deliveredLoads, onClose, onCreated }) {
+  const [loadId, setLoadId] = useState(deliveredLoads[0]?.id || '');
+  const [roleScope, setRoleScope] = useState('Owner Operator');
+  const [detentionCharge, setDetentionCharge] = useState('0');
+  const [note, setNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errMsg, setErrMsg] = useState('');
+
+  const selectedLoad = deliveredLoads.find((l) => l.id === loadId);
+  const gross = Number(selectedLoad?.rateValue ?? 0);
+  const fee = +(gross * 0.1).toFixed(2);
+  const detention = Math.max(0, Number(detentionCharge || 0) || 0);
+  const finalAmount = +(gross - fee + detention).toFixed(2);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrMsg('');
+    if (!loadId.trim()) {
+      setErrMsg('Please enter or select a Delivered Load ID');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await adminApi.createSettlement({
+        loadId: loadId.trim(),
+        roleScope,
+        detentionCharge: detention,
+        note: note.trim(),
+      });
+      onCreated(res);
+    } catch (err) {
+      setErrMsg(err.message || 'Failed to create settlement');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-card" style={{ maxWidth: '500px' }} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <div>
+            <h3 className="modal-title">Create Settlement</h3>
+            <p className="modal-sub">Calculate 10% Dispatch Fee &amp; Detention for Delivered Load</p>
+          </div>
+          <button className="modal-close" onClick={onClose}><X size={18} /></button>
+        </div>
+
+        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '0.75rem', marginTop: '0.75rem' }}>
+          {deliveredLoads.length > 0 && (
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', marginBottom: '0.25rem' }}>Delivered Load</label>
+              <select
+                value={loadId}
+                onChange={(e) => setLoadId(e.target.value)}
+                style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '8px', border: '1px solid var(--border, #CBD5E1)' }}
+              >
+                {deliveredLoads.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.id} · {l.origin} → {l.destination} (${l.rateValue ?? 0})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div>
+            <label style={{ display: 'block', fontSize: '0.8rem', marginBottom: '0.25rem' }}>Load ID</label>
+            <input
+              type="text"
+              placeholder="e.g. LD-001"
+              value={loadId}
+              onChange={(e) => setLoadId(e.target.value)}
+              style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '8px', border: '1px solid var(--border, #CBD5E1)' }}
+            />
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', marginBottom: '0.25rem' }}>Recipient Scope</label>
+              <select
+                value={roleScope}
+                onChange={(e) => setRoleScope(e.target.value)}
+                style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '8px', border: '1px solid var(--border, #CBD5E1)' }}
+              >
+                <option value="Owner Operator">Owner Operator</option>
+                <option value="Driver">Driver</option>
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', marginBottom: '0.25rem' }}>Detention Charge ($)</label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={detentionCharge}
+                onChange={(e) => setDetentionCharge(e.target.value)}
+                style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '8px', border: '1px solid var(--border, #CBD5E1)' }}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '0.8rem', marginBottom: '0.25rem' }}>Settlement Note</label>
+            <input
+              type="text"
+              placeholder="Optional settlement reference..."
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '8px', border: '1px solid var(--border, #CBD5E1)' }}
+            />
+          </div>
+
+          {selectedLoad && (
+            <div style={{ padding: '0.65rem 0.8rem', borderRadius: '8px', border: '1px solid var(--border, #E2E8F0)', fontSize: '0.82rem' }}>
+              Gross: <strong>{formatMoney(gross)}</strong> · 10% Fee: <strong>-{formatMoney(fee)}</strong> · Detention:{' '}
+              <strong>+{formatMoney(detention)}</strong> · Final: <strong>{formatMoney(finalAmount)}</strong>
+            </div>
+          )}
+
+          {errMsg && (
+            <div style={{ color: '#EF4444', fontSize: '0.82rem', fontWeight: 600 }}>{errMsg}</div>
+          )}
+
+          <div className="modal-actions">
+            <button type="button" className="modal-btn-secondary" onClick={onClose}>Cancel</button>
+            <button type="submit" className="modal-btn-primary" disabled={submitting}>
+              {submitting ? 'Generating...' : 'Generate Settlement'}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );
@@ -216,6 +514,8 @@ const Payments = () => {
   const [chartPeriod, setChartPeriod] = useState('Last 30 Days');
   const [chartKey, setChartKey] = useState(0);
   const [selectedPayout, setSelectedPayout] = useState(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [deliveredLoads, setDeliveredLoads] = useState([]);
   const [payouts, setPayouts] = useState([]);
   const [stats, setStats] = useState(EMPTY_STATS);
   const [chartData, setChartData] = useState([]);
@@ -287,6 +587,27 @@ const Payments = () => {
     }
   };
 
+  const handleSettlementUpdate = async (payout, payload) => {
+    try {
+      const res = await adminApi.updateSettlement(payout.id, payload);
+      setFeedback(res.message || `Settlement ${payout.id} updated`);
+      setSelectedPayout(res.payout || null);
+      await fetchPayments();
+    } catch (err) {
+      setFeedback(err.message || 'Settlement update failed');
+    }
+  };
+
+  const handleOpenCreateSettlement = async () => {
+    try {
+      const res = await adminApi.getLoads({ status: 'Delivered' });
+      setDeliveredLoads(Array.isArray(res.loads) ? res.loads : []);
+    } catch {
+      setDeliveredLoads([]);
+    }
+    setShowCreateModal(true);
+  };
+
   const filteredPayouts = payouts.filter(p => {
     const matchSearch = p.operator.toLowerCase().includes(searchTerm.toLowerCase()) ||
       p.id.toLowerCase().includes(searchTerm.toLowerCase());
@@ -303,6 +624,9 @@ const Payments = () => {
           <p className="payments-subtitle">Monitor Stripe payouts and payment status</p>
         </div>
         <div className="payments-header-actions">
+          <button className="btn-export-pay" onClick={handleOpenCreateSettlement}>
+            <Plus size={16} /> Create Settlement
+          </button>
           <button className="btn-export-pay" onClick={handleExportReport}>
             <Download size={16} /> Export Report
           </button>
@@ -346,6 +670,42 @@ const Payments = () => {
           sub={stats.failed?.sub || 'No failed payouts'}
         />
       </div>
+
+      {stats.settlementSummary && (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+            gap: '0.75rem',
+            marginBottom: '1rem',
+          }}
+        >
+          <div className="pay-stat-card" style={{ padding: '0.85rem 1rem' }}>
+            <div className="pay-stat-label">Gross Pay Total</div>
+            <div style={{ fontSize: '1.05rem', fontWeight: 700, marginTop: '0.2rem' }}>
+              {formatMoney(stats.settlementSummary.grossTotal)}
+            </div>
+          </div>
+          <div className="pay-stat-card" style={{ padding: '0.85rem 1rem' }}>
+            <div className="pay-stat-label">10% Dispatch Fee</div>
+            <div style={{ fontSize: '1.05rem', fontWeight: 700, marginTop: '0.2rem', color: '#EF4444' }}>
+              -{formatMoney(stats.settlementSummary.dispatchFeeTotal)}
+            </div>
+          </div>
+          <div className="pay-stat-card" style={{ padding: '0.85rem 1rem' }}>
+            <div className="pay-stat-label">Detention Charge</div>
+            <div style={{ fontSize: '1.05rem', fontWeight: 700, marginTop: '0.2rem', color: '#10B981' }}>
+              +{formatMoney(stats.settlementSummary.detentionTotal)}
+            </div>
+          </div>
+          <div className="pay-stat-card" style={{ padding: '0.85rem 1rem' }}>
+            <div className="pay-stat-label">Final Settlement Total</div>
+            <div style={{ fontSize: '1.05rem', fontWeight: 800, marginTop: '0.2rem' }}>
+              {formatMoney(stats.settlementSummary.finalSettlementTotal)}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Payout Trends Chart */}
       <div className="pay-chart-section">
@@ -470,13 +830,20 @@ const Payments = () => {
                 <div className="pay-loads-cell">{p.loads} loads</div>
 
                 <div className="pay-amount-cell">
-                  ${p.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  <div>{formatMoney(p.finalSettlement ?? p.amount)}</div>
+                  <div style={{ fontSize: '0.7rem', opacity: 0.72, whiteSpace: 'nowrap' }}>
+                    Gross {formatMoney(p.grossPay ?? p.amount)} · 10% -{formatMoney(p.dispatchFee ?? (p.amount * 0.1))}
+                    {Number(p.detentionCharge || 0) > 0 ? ` · Det +${formatMoney(p.detentionCharge)}` : ''}
+                  </div>
                 </div>
 
                 <div className="pay-status-cell">
                   <span className={`pay-status-badge pay-badge-${p.status.toLowerCase()}`}>
                     {getStatusIcon(p.status)}
                     {p.status}
+                  </span>
+                  <span style={{ fontSize: '0.7rem', opacity: 0.78, marginTop: '0.2rem', display: 'block' }}>
+                    {p.approvalStatus || 'Pending Approval'}
                   </span>
                   {p.failNote && <span className="pay-fail-note">{p.failNote}</span>}
                 </div>
@@ -506,6 +873,19 @@ const Payments = () => {
           payout={selectedPayout}
           onClose={() => setSelectedPayout(null)}
           onAction={handlePayoutAction}
+          onUpdateSettlement={handleSettlementUpdate}
+        />
+      )}
+
+      {showCreateModal && (
+        <CreateSettlementModal
+          deliveredLoads={deliveredLoads}
+          onClose={() => setShowCreateModal(false)}
+          onCreated={(res) => {
+            setShowCreateModal(false);
+            setFeedback(res.message || 'Settlement created');
+            fetchPayments();
+          }}
         />
       )}
     </div>

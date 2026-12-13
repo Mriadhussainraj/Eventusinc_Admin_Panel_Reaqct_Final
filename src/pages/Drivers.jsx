@@ -14,6 +14,8 @@ const Drivers = () => {
   const [ownerOptions, setOwnerOptions] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingDriverId, setEditingDriverId] = useState(null);
+  const [detailDriver, setDetailDriver] = useState(null);
   const [formError, setFormError] = useState('');
   const [feedback, setFeedback] = useState('');
 
@@ -24,6 +26,8 @@ const Drivers = () => {
     cdl: '',
     operator: '',
     equipment: '',
+    truckId: '',
+    location: '',
     accountStatus: 'Active',
     notes: ''
   });
@@ -62,6 +66,49 @@ const Drivers = () => {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
+  const resetDriverForm = () => {
+    setEditingDriverId(null);
+    setFormError('');
+    setFormData({
+      name: '', email: '', phone: '', cdl: '', operator: '', equipment: '', truckId: '', location: '', accountStatus: 'Active', notes: ''
+    });
+  };
+
+  const handleOpenAddModal = () => {
+    resetDriverForm();
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEditDriver = (dr) => {
+    setFormError('');
+    setEditingDriverId(dr.driverCode || dr.id);
+    setFormData({
+      name: dr.name || '',
+      email: dr.email || '',
+      phone: dr.phone || '',
+      cdl: dr.cdlNumber || '',
+      operator: dr.ownerId ? String(dr.ownerId) : '',
+      equipment: dr.equipmentType || 'Dry Van',
+      truckId: dr.truck && dr.truck !== 'Unassigned' ? dr.truck : '',
+      location: dr.loc && dr.loc !== 'Pending Assignment' ? dr.loc : '',
+      accountStatus: dr.status === 'Suspended' ? 'Suspended' : dr.status || 'Available',
+      notes: dr.notes || '',
+    });
+    setDetailDriver(null);
+    setIsModalOpen(true);
+  };
+
+  const handleViewDriver = async (dr) => {
+    setDetailDriver(dr);
+    if (!isAuthenticated || (!dr.driverCode && !dr.id)) return;
+    try {
+      const res = await adminApi.getDriverDetail(dr.driverCode || dr.id);
+      if (res.driver) setDetailDriver(res.driver);
+    } catch {
+      // Keep row snapshot
+    }
+  };
+
   const handleAddDriver = async (e) => {
     e.preventDefault();
     setFormError('');
@@ -72,53 +119,43 @@ const Drivers = () => {
 
     if (isAuthenticated) {
       try {
-        const res = await adminApi.addDriver({
-          name: formData.name,
-          email: formData.email,
-          phone: formData.phone,
-          cdlNumber: formData.cdl,
+        const payload = {
+          name: formData.name.trim(),
+          email: formData.email.trim(),
+          phone: formData.phone.trim(),
+          cdlNumber: formData.cdl.trim(),
           operator: formData.operator,
           equipmentType: formData.equipment,
-          accountStatus: formData.accountStatus,
+          truckId: formData.truckId.trim() || undefined,
+          location: formData.location.trim() || undefined,
           notes: formData.notes,
-        });
-        setFeedback(res.message || 'Driver added successfully');
-        setFormData({
-          name: '', email: '', phone: '', cdl: '', operator: '', equipment: '', accountStatus: 'Active', notes: ''
-        });
+        };
+        const res = editingDriverId
+          ? await adminApi.updateDriver(editingDriverId, { ...payload, status: formData.accountStatus })
+          : await adminApi.addDriver({ ...payload, accountStatus: formData.accountStatus });
+        setFeedback(res.message || (editingDriverId ? 'Driver updated successfully' : 'Driver added successfully'));
+        resetDriverForm();
         setIsModalOpen(false);
         await fetchDrivers();
         return;
       } catch (err) {
-        setFormError(err.message || 'Failed to add driver');
+        setFormError(err.message || (editingDriverId ? 'Failed to update driver' : 'Failed to add driver'));
         return;
       }
     }
-
-    const initials = formData.name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) || 'NA';
-    setDrivers([...drivers, {
-      init: initials,
-      name: formData.name,
-      phone: formData.phone || '(000) 000-0000',
-      loc: 'Pending Assignment',
-      truck: 'Unassigned',
-      rating: '0.0',
-      loads: 0,
-      status: formData.accountStatus === 'Active' ? 'Available' : 'Suspended'
-    }]);
-    setFormData({
-      name: '', email: '', phone: '', cdl: '', operator: '', equipment: '', accountStatus: 'Active', notes: ''
-    });
-    setIsModalOpen(false);
   };
 
-  const handleToggleDriverStatus = async (dr) => {
+  const handleToggleDriverStatus = async (dr, explicitStatus) => {
     if (!isAuthenticated || (!dr.driverCode && !dr.id)) return;
-    const isCurrentlySuspended = dr.status === 'Suspended';
-    const nextStatus = isCurrentlySuspended ? 'Available' : 'Suspended';
+    const nextStatus = explicitStatus || (dr.status === 'Suspended' ? 'Available' : 'Suspended');
     try {
-      const res = await adminApi.updateDriverStatus(dr.driverCode || dr.id, { status: nextStatus });
+      const res = nextStatus === 'Suspended'
+        ? await adminApi.deactivateDriver(dr.driverCode || dr.id)
+        : await adminApi.updateDriverStatus(dr.driverCode || dr.id, { status: nextStatus });
       setFeedback(res.message || `${dr.name} status updated to ${nextStatus}`);
+      if (detailDriver && (detailDriver.driverCode === dr.driverCode || detailDriver.id === dr.id)) {
+        setDetailDriver((prev) => (prev ? { ...prev, status: res.driver?.status || nextStatus } : prev));
+      }
       await fetchDrivers();
     } catch (err) {
       setFeedback(err.message || 'Could not update driver status');
@@ -150,7 +187,7 @@ const Drivers = () => {
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
-            <button className="btn-primary-gold" onClick={() => { setFormError(''); setIsModalOpen(true); }}>
+            <button className="btn-primary-gold" onClick={handleOpenAddModal}>
               <Plus size={18} /> Add Driver
             </button>
           </div>
@@ -180,7 +217,12 @@ const Drivers = () => {
               </div>
             ) : (
               filteredDrivers.map((dr, i) => (
-                <div key={dr.id || dr.driverCode || i} className="dr-grid dr-row">
+                <div
+                  key={dr.id || dr.driverCode || i}
+                  className="dr-grid dr-row"
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => handleViewDriver(dr)}
+                >
                   <div className="dr-ident">
                     <div className="dr-avatar-md">{dr.init}</div>
                     <div className="dr-info-col">
@@ -201,7 +243,7 @@ const Drivers = () => {
                   <div
                     style={{ cursor: isAuthenticated ? 'pointer' : 'default' }}
                     title={isAuthenticated ? 'Click to toggle Active / Suspended' : ''}
-                    onClick={() => handleToggleDriverStatus(dr)}
+                    onClick={(e) => { e.stopPropagation(); handleToggleDriverStatus(dr); }}
                   >
                     <StatusBadge status={dr.status}>{dr.status}</StatusBadge>
                   </div>
@@ -212,19 +254,83 @@ const Drivers = () => {
         </div>
       </div>
 
-      {/* Add Driver Modal - OUTSIDE fade-in so position:fixed works */}
+      {detailDriver && (
+        <div className="modal-overlay" onClick={() => setDetailDriver(null)}>
+          <div className="add-modal-container" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div className="modal-title-row">
+                <div className="title-icon-box" style={{ fontWeight: 700 }}>{detailDriver.init}</div>
+                <div>
+                  <div className="modal-title">{detailDriver.name}</div>
+                  <div className="modal-subtitle">{detailDriver.driverCode} • {detailDriver.email}</div>
+                </div>
+              </div>
+              <button className="close-btn" onClick={() => setDetailDriver(null)}>
+                <X size={20} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <div className="form-grid">
+                <div><div className="form-label">Phone</div><div className="dr-sub-text">{detailDriver.phone}</div></div>
+                <div><div className="form-label">CDL Number</div><div className="dr-sub-text">{detailDriver.cdlNumber || '-'}</div></div>
+                <div><div className="form-label">Equipment Type</div><div className="dr-sub-text">{detailDriver.equipmentType || 'Dry Van'}</div></div>
+                <div><div className="form-label">Truck #</div><div className="dr-sub-text">{detailDriver.truck || 'Unassigned'}</div></div>
+                <div><div className="form-label">Location</div><div className="dr-sub-text">{detailDriver.loc || 'Pending Assignment'}</div></div>
+                <div><div className="form-label">Owner Operator</div><div className="dr-sub-text">{detailDriver.ownerName || 'Platform Pool'}</div></div>
+              </div>
+              <div className="form-group form-full">
+                <label className="form-label">Availability &amp; Account Status</label>
+                <select
+                  className="form-input"
+                  value={detailDriver.status || 'Available'}
+                  onChange={(e) => handleToggleDriverStatus(detailDriver, e.target.value)}
+                >
+                  <option value="Available">Available</option>
+                  <option value="On Route">On Route</option>
+                  <option value="Resting">Resting</option>
+                  <option value="Offline">Offline</option>
+                  <option value="Suspended">Suspended (Deactivated)</option>
+                </select>
+              </div>
+              {detailDriver.notes && (
+                <div className="form-group form-full">
+                  <div className="form-label">Notes</div>
+                  <div className="dr-sub-text">{detailDriver.notes}</div>
+                </div>
+              )}
+            </div>
+            <div className="modal-footer" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+              {detailDriver.status !== 'Suspended' ? (
+                <button className="admin-btn-danger" onClick={() => handleToggleDriverStatus(detailDriver, 'Suspended')}>
+                  Deactivate Driver
+                </button>
+              ) : (
+                <button className="admin-btn-primary" onClick={() => handleToggleDriverStatus(detailDriver, 'Available')}>
+                  Reactivate Driver
+                </button>
+              )}
+              <button className="btn-cancel" onClick={() => handleOpenEditDriver(detailDriver)}>
+                Edit Driver
+              </button>
+              <button className="btn-cancel" onClick={() => setDetailDriver(null)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add / Edit Driver Modal - OUTSIDE fade-in so position:fixed works */}
       {isModalOpen && (
-        <div className="modal-overlay">
-          <div className="add-modal-container">
+        <div className="modal-overlay" onClick={() => { setIsModalOpen(false); resetDriverForm(); }}>
+          <div className="add-modal-container" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-title-row">
                 <div className="title-icon-box"><UserPlus size={20} /></div>
                 <div>
-                  <div className="modal-title">Add New Driver</div>
-                  <div className="modal-subtitle">Fill in all required fields to create a driver account</div>
+                  <div className="modal-title">{editingDriverId ? `Edit Driver — ${editingDriverId}` : 'Add New Driver'}</div>
+                  <div className="modal-subtitle">{editingDriverId ? 'Update driver profile, equipment, or availability' : 'Fill in all required fields to create a driver account'}</div>
                 </div>
               </div>
-              <button className="close-btn" onClick={() => setIsModalOpen(false)}>
+              <button className="close-btn" onClick={() => { setIsModalOpen(false); resetDriverForm(); }}>
                 <X size={20} />
               </button>
             </div>
@@ -269,14 +375,22 @@ const Drivers = () => {
                     <label className="form-label">Equipment Type *</label>
                     <select name="equipment" className="form-input" value={formData.equipment} onChange={handleInputChange}>
                       <option value="">Select equipment type...</option>
-                      <option value="dry">Dry Van</option>
-                      <option value="reefer">Reefer</option>
-                      <option value="flatbed">Flatbed</option>
-                      <option value="stepdeck">Step Deck</option>
-                      <option value="lowboy">Lowboy</option>
-                      <option value="tanker">Tanker</option>
-                      <option value="auto">Auto Carrier</option>
+                      <option value="Dry Van">Dry Van</option>
+                      <option value="Reefer">Reefer</option>
+                      <option value="Flatbed">Flatbed</option>
+                      <option value="Step Deck">Step Deck</option>
+                      <option value="Lowboy">Lowboy</option>
+                      <option value="Tanker">Tanker</option>
+                      <option value="Auto Carrier">Auto Carrier</option>
                     </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Truck #</label>
+                    <input type="text" name="truckId" className="form-input" placeholder="e.g. TRK-101" value={formData.truckId} onChange={handleInputChange} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Location</label>
+                    <input type="text" name="location" className="form-input" placeholder="e.g. Dallas, TX" value={formData.location} onChange={handleInputChange} />
                   </div>
                 </div>
               </div>
@@ -285,21 +399,36 @@ const Drivers = () => {
                 <div className="form-section-title">Status &amp; Notes</div>
                 <div className="form-grid">
                   <div className="form-group form-full">
-                    <label className="form-label">Account Status</label>
-                    <div className="status-toggle-row">
-                      <button 
-                        className={`status-btn ${formData.accountStatus === 'Active' ? 'status-btn-active-selected' : 'status-btn-active'}`}
-                        onClick={(e) => { e.preventDefault(); setFormData(p => ({ ...p, accountStatus: 'Active' })); }}
+                    <label className="form-label">{editingDriverId ? 'Availability / Status' : 'Account Status'}</label>
+                    {editingDriverId ? (
+                      <select
+                        name="accountStatus"
+                        className="form-input"
+                        value={formData.accountStatus}
+                        onChange={handleInputChange}
                       >
-                        Active
-                      </button>
-                      <button 
-                        className={`status-btn ${formData.accountStatus === 'Suspended' ? 'status-btn-suspended-selected' : 'status-btn-active'}`}
-                        onClick={(e) => { e.preventDefault(); setFormData(p => ({ ...p, accountStatus: 'Suspended' })); }}
-                      >
-                        Suspended
-                      </button>
-                    </div>
+                        <option value="Available">Available</option>
+                        <option value="On Route">On Route</option>
+                        <option value="Resting">Resting</option>
+                        <option value="Offline">Offline</option>
+                        <option value="Suspended">Suspended (Deactivated)</option>
+                      </select>
+                    ) : (
+                      <div className="status-toggle-row">
+                        <button 
+                          className={`status-btn ${formData.accountStatus === 'Active' ? 'status-btn-active-selected' : 'status-btn-active'}`}
+                          onClick={(e) => { e.preventDefault(); setFormData(p => ({ ...p, accountStatus: 'Active' })); }}
+                        >
+                          Active
+                        </button>
+                        <button 
+                          className={`status-btn ${formData.accountStatus === 'Suspended' ? 'status-btn-suspended-selected' : 'status-btn-active'}`}
+                          onClick={(e) => { e.preventDefault(); setFormData(p => ({ ...p, accountStatus: 'Suspended' })); }}
+                        >
+                          Suspended
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <div className="form-group form-full">
                     <label className="form-label">Notes <span style={{ color: '#94A3B8', fontWeight: 400 }}>(optional)</span></label>
@@ -317,9 +446,9 @@ const Drivers = () => {
             </div>
             
             <div className="modal-footer">
-              <button className="btn-cancel" onClick={() => setIsModalOpen(false)}>Cancel</button>
+              <button className="btn-cancel" onClick={() => { setIsModalOpen(false); resetDriverForm(); }}>Cancel</button>
               <button className="btn-primary-gold" onClick={handleAddDriver}>
-                <UserPlus size={16} /> Save Driver
+                <UserPlus size={16} /> {editingDriverId ? 'Save Changes' : 'Save Driver'}
               </button>
             </div>
           </div>

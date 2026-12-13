@@ -1,5 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import adminApi, { getAdminToken, setAdminToken } from '../services/adminApi';
+import adminApi, {
+  decodeJwtPayload,
+  getAdminToken,
+  isAdminTokenExpired,
+  setAdminToken,
+  setOnUnauthorizedHandler,
+} from '../services/adminApi';
 import { AdminAuthContext } from './adminAuthState';
 
 const SIGNED_OUT_FLAG = 'eventus_admin_signed_out';
@@ -9,6 +15,7 @@ const AdminAuthProvider = ({ children }) => {
   const [authReady, setAuthReady] = useState(false);
   const [isBackendOnline, setIsBackendOnline] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
+  const [authError, setAuthError] = useState('');
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -23,6 +30,33 @@ const AdminAuthProvider = ({ children }) => {
     }
   }, []);
 
+  const handleSessionInvalidated = useCallback((message = 'Your session has expired. Please sign in again.') => {
+    setAdminToken('');
+    setAdminUser(null);
+    setNotifications([]);
+    setUnreadCount(0);
+    setAuthError(message);
+    setShowLoginModal(true);
+  }, []);
+
+  useEffect(() => {
+    setOnUnauthorizedHandler(handleSessionInvalidated);
+    return () => setOnUnauthorizedHandler(null);
+  }, [handleSessionInvalidated]);
+
+  const applySettingsAppearance = useCallback(async () => {
+    try {
+      const s = await adminApi.getSettings();
+      const settingsObj = s?.settings || s;
+      if (typeof settingsObj?.appearance?.darkMode === 'boolean') {
+        document.body.classList.toggle('dark-theme', settingsObj.appearance.darkMode);
+        localStorage.setItem('eventus_admin_dark_mode', String(settingsObj.appearance.darkMode));
+      }
+    } catch {
+      // Ignore settings preload error
+    }
+  }, []);
+
   const bootstrapAuth = useCallback(async () => {
     const signedOut = (() => {
       try {
@@ -32,67 +66,90 @@ const AdminAuthProvider = ({ children }) => {
       }
     })();
 
-    if (signedOut) {
+    const token = getAdminToken();
+    if (signedOut || !token) {
+      if (token) setAdminToken('');
+      setAdminUser(null);
       setShowLoginModal(true);
       setAuthReady(true);
       return;
     }
 
-    const token = getAdminToken();
-    if (token) {
-      try {
-        const me = await adminApi.getMe();
-        setAdminUser(me.admin || me.user || null);
-        setIsBackendOnline(true);
-        setAuthReady(true);
-        await syncNotifications();
-        try {
-          const s = await adminApi.getSettings();
-          const settingsObj = s?.settings || s;
-          if (typeof settingsObj?.appearance?.darkMode === 'boolean') {
-            document.body.classList.toggle('dark-theme', settingsObj.appearance.darkMode);
-            localStorage.setItem('eventus_admin_dark_mode', String(settingsObj.appearance.darkMode));
-          }
-        } catch {
-          // Ignore settings preload error
-        }
-        return;
-      } catch {
-        setAdminToken('');
-      }
+    if (isAdminTokenExpired(token)) {
+      handleSessionInvalidated('Your session has expired. Please sign in again.');
+      setAuthReady(true);
+      return;
     }
 
-    // Auto-authenticate default Admin account on initial local session if backend is online
     try {
-      const loginRes = await adminApi.login('admin@eventus.com', 'Eventus@2026');
-      setAdminUser(loginRes.user || { name: 'Admin User', email: 'admin@eventus.com', role: 'Admin' });
-      setIsBackendOnline(true);
-      await syncNotifications();
-      try {
-        const s = await adminApi.getSettings();
-        const settingsObj = s?.settings || s;
-        if (typeof settingsObj?.appearance?.darkMode === 'boolean') {
-          document.body.classList.toggle('dark-theme', settingsObj.appearance.darkMode);
-          localStorage.setItem('eventus_admin_dark_mode', String(settingsObj.appearance.darkMode));
-        }
-      } catch {
-        // Ignore settings preload error
+      const me = await adminApi.getMe();
+      const verifiedUser = me.admin || me.user || null;
+      if (!verifiedUser || verifiedUser.role !== 'Admin') {
+        handleSessionInvalidated('Admin credentials are required to access this portal.');
+        setAuthReady(true);
+        return;
       }
-    } catch {
-      setIsBackendOnline(false);
+      setAdminUser(verifiedUser);
+      setAuthError('');
+      setIsBackendOnline(true);
+      setShowLoginModal(false);
+      await syncNotifications();
+      await applySettingsAppearance();
+    } catch (err) {
+      setIsBackendOnline(Boolean(err?.status && err.status < 500));
+      handleSessionInvalidated(
+        err?.status === 401 || err?.status === 403
+          ? err.message || 'Your session has expired. Please sign in again.'
+          : 'Please sign in with your Admin credentials.'
+      );
     } finally {
       setAuthReady(true);
     }
-  }, [syncNotifications]);
+  }, [applySettingsAppearance, handleSessionInvalidated, syncNotifications]);
 
   useEffect(() => {
     bootstrapAuth();
   }, [bootstrapAuth]);
 
+  useEffect(() => {
+    if (!adminUser) return undefined;
+    const token = getAdminToken();
+    if (!token) {
+      handleSessionInvalidated('Session token missing. Please sign in again.');
+      return undefined;
+    }
+
+    const payload = decodeJwtPayload(token);
+    let expiryTimer = null;
+    if (payload && typeof payload.exp === 'number') {
+      const msUntilExpiry = payload.exp * 1000 - Date.now();
+      if (msUntilExpiry <= 0) {
+        handleSessionInvalidated('Your session has expired. Please sign in again.');
+        return undefined;
+      }
+      const boundedDelay = Math.min(msUntilExpiry + 500, 2147483647);
+      expiryTimer = window.setTimeout(() => {
+        handleSessionInvalidated('Your session has expired. Please sign in again.');
+      }, boundedDelay);
+    }
+
+    const handleStorageChange = (e) => {
+      if (e.key === 'eventus_admin_token' && !e.newValue) {
+        handleSessionInvalidated('You were signed out.');
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+
+    return () => {
+      if (expiryTimer) window.clearTimeout(expiryTimer);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [adminUser, handleSessionInvalidated]);
+
   const login = useCallback(
     async (email, password) => {
       const res = await adminApi.login(email, password);
-      if (res.user?.role && res.user.role !== 'Admin') {
+      if (!res.token || (res.user?.role && res.user.role !== 'Admin')) {
         setAdminToken('');
         throw new Error('Admin role account is required to access this portal');
       }
@@ -101,13 +158,15 @@ const AdminAuthProvider = ({ children }) => {
       } catch {
         // Ignore
       }
+      setAuthError('');
       setAdminUser(res.user);
       setIsBackendOnline(true);
       setShowLoginModal(false);
       await syncNotifications();
+      await applySettingsAppearance();
       return res;
     },
-    [syncNotifications]
+    [applySettingsAppearance, syncNotifications]
   );
 
   const logout = useCallback(async () => {
@@ -121,6 +180,7 @@ const AdminAuthProvider = ({ children }) => {
     } catch {
       // Ignore
     }
+    setAuthError('');
     setAdminUser(null);
     setNotifications([]);
     setUnreadCount(0);
@@ -157,6 +217,8 @@ const AdminAuthProvider = ({ children }) => {
         isBackendOnline,
         showLoginModal,
         setShowLoginModal,
+        authError,
+        setAuthError,
         login,
         logout,
         notifications,

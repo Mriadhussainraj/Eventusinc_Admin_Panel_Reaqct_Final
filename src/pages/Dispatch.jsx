@@ -1,11 +1,30 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Search, ChevronDown, Check, Eye, UserPlus, ArrowRight, X, Plus } from 'lucide-react';
+import { Search, ChevronDown, Check, Eye, UserPlus, ArrowRight, X, Plus, Edit3 } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
 import adminApi from '../services/adminApi';
 import { useAdminAuth } from '../context/adminAuthState';
 import './Dispatch.css';
 
-const STATUSES = ['All Status', 'Available', 'Assigned', 'In Transit', 'Delivered', 'Pending'];
+const STATUSES = ['All Status', 'Available', 'Assigned', 'In Transit', 'Delivered', 'Pending', 'Draft', 'Deactivated'];
+const LOAD_UPDATE_STATUSES = ['Available', 'Assigned', 'In Transit', 'Delivered', 'Pending'];
+
+const EMPTY_FORM = {
+  origin: '',
+  destination: '',
+  pickupAddress: '',
+  pickupTime: 'Tomorrow, 08:00 AM',
+  dropoffAddress: '',
+  dropoffTime: 'Next Day, 04:00 PM',
+  commodity: 'General Freight',
+  weight: '24,000 lbs',
+  equipment: 'Dry Van',
+  distanceMiles: '350',
+  totalAmount: '',
+  ownerId: '',
+  driverId: '',
+  status: 'Available',
+  isPublished: true,
+};
 
 const Dispatch = () => {
   const { isAuthenticated } = useAdminAuth();
@@ -17,26 +36,14 @@ const Dispatch = () => {
   const [assignModalLoad, setAssignModalLoad] = useState(null);
   const [selectedDriverId, setSelectedDriverId] = useState('');
   const [detailLoad, setDetailLoad] = useState(null);
+  const [showOfferForm, setShowOfferForm] = useState(false);
+  const [offerForm, setOfferForm] = useState({ driverId: '', offeredRate: '', expiresInMinutes: '60' });
   const [owners, setOwners] = useState([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingLoadId, setEditingLoadId] = useState(null);
   const [createError, setCreateError] = useState('');
   const [creatingLoad, setCreatingLoad] = useState(false);
-  const [createForm, setCreateForm] = useState({
-    origin: '',
-    destination: '',
-    pickupAddress: '',
-    pickupTime: 'Tomorrow, 08:00 AM',
-    dropoffAddress: '',
-    dropoffTime: 'Next Day, 04:00 PM',
-    commodity: 'General Freight',
-    weight: '24,000 lbs',
-    equipment: 'Dry Van',
-    distanceMiles: '350',
-    totalAmount: '',
-    ownerId: '',
-    driverId: '',
-    status: 'Available',
-  });
+  const [createForm, setCreateForm] = useState(EMPTY_FORM);
   const [feedback, setFeedback] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
 
@@ -65,22 +72,40 @@ const Dispatch = () => {
 
   const handleOpenCreateModal = () => {
     setCreateError('');
+    setEditingLoadId(null);
+    setCreateForm(EMPTY_FORM);
+    setShowCreateModal(true);
+  };
+
+  const handleOpenEditModal = async (load) => {
+    setCreateError('');
+    const id = load.loadId || load.id;
+    let source = load;
+    try {
+      const res = await adminApi.getLoadDetail(id);
+      if (res.load) source = res.load;
+    } catch {
+      // Fallback to row
+    }
+    setEditingLoadId(source.loadId || source.id);
     setCreateForm({
-      origin: '',
-      destination: '',
-      pickupAddress: '',
-      pickupTime: 'Tomorrow, 08:00 AM',
-      dropoffAddress: '',
-      dropoffTime: 'Next Day, 04:00 PM',
-      commodity: 'General Freight',
-      weight: '24,000 lbs',
-      equipment: 'Dry Van',
-      distanceMiles: '350',
-      totalAmount: '',
-      ownerId: '',
-      driverId: '',
-      status: 'Available',
+      origin: source.origin || '',
+      destination: source.destination || source.dest || '',
+      pickupAddress: source.pickup?.address || '',
+      pickupTime: source.pickup?.time || 'Tomorrow, 08:00 AM',
+      dropoffAddress: source.dropoff?.address || '',
+      dropoffTime: source.dropoff?.time || 'Next Day, 04:00 PM',
+      commodity: source.commodity || 'General Freight',
+      weight: source.weight || '24,000 lbs',
+      equipment: source.equipment || source.equip || 'Dry Van',
+      distanceMiles: String(source.distanceMiles || parseFloat(String(source.distance || '350')) || 350),
+      totalAmount: String(source.totalAmount || String(source.rate || '').replace(/[^\d.]/g, '') || ''),
+      ownerId: source.ownerId ? String(source.ownerId) : '',
+      driverId: source.assignedDriverId ? String(source.assignedDriverId) : '',
+      status: source.status || 'Available',
+      isPublished: source.isPublished !== false,
     });
+    setDetailLoad(null);
     setShowCreateModal(true);
   };
 
@@ -111,21 +136,57 @@ const Dispatch = () => {
         equipment: createForm.equipment,
         distanceMiles: Number.isFinite(distanceMiles) && distanceMiles > 0 ? distanceMiles : 350,
         totalAmount,
-        ownerId: createForm.ownerId || undefined,
-        driverId: createForm.driverId || undefined,
-        status: createForm.driverId ? 'Assigned' : createForm.status,
+        ownerId: createForm.ownerId || null,
+        isPublished: createForm.isPublished,
+        ...(editingLoadId
+          ? { status: createForm.status }
+          : {
+              driverId: createForm.driverId || undefined,
+              status: createForm.driverId ? 'Assigned' : createForm.isPublished ? createForm.status : 'Pending',
+            }),
       };
-      const res = await adminApi.createLoad(payload);
+      const res = editingLoadId
+        ? await adminApi.updateLoad(editingLoadId, payload)
+        : await adminApi.createLoad(payload);
       setFeedback(
         res.message ||
-          `Load ${res.load?.loadId || ''} created${createForm.driverId ? ' and assigned' : ' and posted'}`
+          (editingLoadId
+            ? `Load ${editingLoadId} updated`
+            : `Load ${res.load?.loadId || ''} created${createForm.driverId ? ' and assigned' : ''}`)
       );
       setShowCreateModal(false);
+      setEditingLoadId(null);
       await fetchLoads();
     } catch (err) {
-      setCreateError(err.message || 'Failed to create load');
+      setCreateError(err.message || (editingLoadId ? 'Failed to update load' : 'Failed to create load'));
     } finally {
       setCreatingLoad(false);
+    }
+  };
+
+  const handlePublishLoad = async (load) => {
+    try {
+      const res = await adminApi.publishLoad(load.loadId || load.id);
+      setFeedback(res.message || `Load ${load.id} published`);
+      if (detailLoad && (detailLoad.id === load.id || detailLoad.loadId === load.loadId)) {
+        setDetailLoad((prev) => (prev ? { ...prev, ...res.load } : prev));
+      }
+      await fetchLoads();
+    } catch (err) {
+      setFeedback(err.message || 'Failed to publish load');
+    }
+  };
+
+  const handleDeactivateLoad = async (load) => {
+    try {
+      const res = await adminApi.deactivateLoad(load.loadId || load.id);
+      setFeedback(res.message || `Load ${load.id} deactivated`);
+      if (detailLoad && (detailLoad.id === load.id || detailLoad.loadId === load.loadId)) {
+        setDetailLoad((prev) => (prev ? { ...prev, ...res.load } : prev));
+      }
+      await fetchLoads();
+    } catch (err) {
+      setFeedback(err.message || 'Failed to deactivate load');
     }
   };
 
@@ -148,7 +209,13 @@ const Dispatch = () => {
   };
 
   const handleOpenDetails = async (load) => {
+    setShowOfferForm(false);
     setDetailLoad(load);
+    setOfferForm({
+      driverId: '',
+      offeredRate: String(load.totalAmount || String(load.rate || '').replace(/[^\d.]/g, '') || ''),
+      expiresInMinutes: '60',
+    });
     if (!isAuthenticated) return;
     try {
       const res = await adminApi.getLoadDetail(load.loadId || load.id);
@@ -156,6 +223,37 @@ const Dispatch = () => {
       if (Array.isArray(res.assignableDrivers)) setAssignableDrivers(res.assignableDrivers);
     } catch {
       // Show row data
+    }
+  };
+
+  const handleSendOffer = async (e) => {
+    e.preventDefault();
+    if (!detailLoad) return;
+    try {
+      const res = await adminApi.sendLoadOffer(detailLoad.loadId || detailLoad.id, {
+        driverId: offerForm.driverId || undefined,
+        offeredRate: Number(offerForm.offeredRate || detailLoad.totalAmount || 0),
+        expiresInMinutes: Number(offerForm.expiresInMinutes || 60),
+      });
+      setFeedback(res.message || 'Load offer sent to driver(s)');
+      setShowOfferForm(false);
+      await handleOpenDetails(detailLoad);
+    } catch (err) {
+      setFeedback(err.message || 'Failed to send offer');
+    }
+  };
+
+  const handleOfferBidDecision = async (offer, decision) => {
+    try {
+      const res =
+        decision === 'approve'
+          ? await adminApi.approveOfferBid(offer.offerCode || offer.id)
+          : await adminApi.rejectOfferBid(offer.offerCode || offer.id, 'Declined by Admin');
+      setFeedback(res.message || `Bid ${decision}d`);
+      await fetchLoads();
+      if (detailLoad) await handleOpenDetails(detailLoad);
+    } catch (err) {
+      setFeedback(err.message || 'Failed to update bid');
     }
   };
 
@@ -172,7 +270,13 @@ const Dispatch = () => {
   };
 
   const filteredLoads = loads.filter((load) => {
-    const matchesStatus = selectedStatus === 'All Status' || load.status === selectedStatus;
+    const matchesStatus =
+      selectedStatus === 'All Status' ||
+      (selectedStatus === 'Deactivated'
+        ? load.isActive === false
+        : selectedStatus === 'Draft'
+        ? load.isActive !== false && load.isPublished === false
+        : load.status === selectedStatus);
     const query = searchQuery.toLowerCase();
     const matchesSearch =
       String(load.id).toLowerCase().includes(query) ||
@@ -291,15 +395,32 @@ const Dispatch = () => {
                   </div>
                   
                   <div className="status-cell">
-                    <StatusBadge status={load.status}>{load.status}</StatusBadge>
+                    <StatusBadge
+                      status={
+                        load.isActive === false
+                          ? 'Deactivated'
+                          : load.isPublished === false
+                          ? 'Draft'
+                          : load.status
+                      }
+                    >
+                      {load.isActive === false
+                        ? 'Deactivated'
+                        : load.isPublished === false
+                        ? 'Draft'
+                        : load.status}
+                    </StatusBadge>
                   </div>
                   
                   <div className="actions-cell">
-                    {!load.driver && (
+                    {!load.driver && load.isActive !== false && (
                       <button className="action-btn assign" title="Assign Driver" onClick={() => handleOpenAssign(load)}>
                         <UserPlus size={16} />
                       </button>
                     )}
+                    <button className="action-btn view" title="Edit Load" onClick={() => handleOpenEditModal(load)}>
+                      <Edit3 size={16} />
+                    </button>
                     <button className="action-btn view" title="View Details" onClick={() => handleOpenDetails(load)}>
                       <Eye size={16} />
                     </button>
@@ -376,13 +497,125 @@ const Dispatch = () => {
             <div className="admin-modal-field">
               <label>Update Load Status</label>
               <select value={detailLoad.status} onChange={(e) => handleChangeDetailStatus(e.target.value)}>
-                {STATUSES.filter((s) => s !== 'All Status').map((st) => (
+                {LOAD_UPDATE_STATUSES.map((st) => (
                   <option key={st} value={st}>{st}</option>
                 ))}
               </select>
             </div>
-            <div className="admin-modal-footer">
-              {!detailLoad.driver && (
+
+            {detailLoad.isActive !== false && detailLoad.isPublished !== false && !detailLoad.driver && (
+              <div style={{ marginBottom: '0.85rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                  <strong style={{ fontSize: '0.85rem', color: 'var(--text-navy)' }}>Driver Offers &amp; Bids</strong>
+                  <button
+                    type="button"
+                    className="admin-btn-secondary"
+                    style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}
+                    onClick={() => setShowOfferForm((prev) => !prev)}
+                  >
+                    {showOfferForm ? 'Cancel Offer' : '+ Send Load Offer'}
+                  </button>
+                </div>
+                {showOfferForm && (
+                  <form onSubmit={handleSendOffer} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', padding: '0.75rem', borderRadius: '10px', border: '1px solid var(--border)', marginBottom: '0.6rem' }}>
+                    <div className="admin-modal-field" style={{ marginBottom: 0 }}>
+                      <label>Target Driver</label>
+                      <select value={offerForm.driverId} onChange={(e) => setOfferForm((p) => ({ ...p, driverId: e.target.value }))}>
+                        <option value="">Open Driver Pool</option>
+                        {assignableDrivers.map((d) => (
+                          <option key={d.id || d.driverCode} value={d.id || d.driverCode}>
+                            {d.name} ({d.driverCode})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="admin-modal-field" style={{ marginBottom: 0 }}>
+                      <label>Offered Rate ($)</label>
+                      <input
+                        type="number"
+                        min="1"
+                        required
+                        value={offerForm.offeredRate}
+                        onChange={(e) => setOfferForm((p) => ({ ...p, offeredRate: e.target.value }))}
+                      />
+                    </div>
+                    <div className="admin-modal-field" style={{ marginBottom: 0 }}>
+                      <label>Expires In (minutes)</label>
+                      <input
+                        type="number"
+                        min="1"
+                        required
+                        value={offerForm.expiresInMinutes}
+                        onChange={(e) => setOfferForm((p) => ({ ...p, expiresInMinutes: e.target.value }))}
+                      />
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+                      <button type="submit" className="admin-btn-primary" style={{ width: '100%' }}>
+                        Send Offer
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+
+            {Array.isArray(detailLoad.offers) && detailLoad.offers.length > 0 && (
+              <div style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                {detailLoad.offers.map((o) => (
+                  <div key={o.offerCode || o.id} style={{ padding: '0.65rem 0.8rem', borderRadius: '10px', border: '1px solid var(--border)', fontSize: '0.82rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <span>
+                        <strong>{o.offerCode}</strong> • {o.driverName} — Offered {o.offeredRateFormatted}
+                        {o.bidAmountFormatted ? ` | Bid: ${o.bidAmountFormatted}` : ''}
+                      </span>
+                      <StatusBadge status={o.status}>{o.status}</StatusBadge>
+                    </div>
+                    {o.status === 'Bid Submitted' && (
+                      <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+                        <button type="button" className="admin-btn-primary" style={{ padding: '0.3rem 0.7rem', fontSize: '0.78rem' }} onClick={() => handleOfferBidDecision(o, 'approve')}>
+                          Approve Bid
+                        </button>
+                        <button type="button" className="admin-btn-danger" style={{ padding: '0.3rem 0.7rem', fontSize: '0.78rem' }} onClick={() => handleOfferBidDecision(o, 'reject')}>
+                          Reject Bid
+                        </button>
+                      </div>
+                    )}
+                    {Array.isArray(o.decisionHistory) && o.decisionHistory.length > 0 && (
+                      <div style={{ marginTop: '0.35rem', color: 'var(--text-muted)', fontSize: '0.76rem' }}>
+                        Latest: {o.decisionHistory[o.decisionHistory.length - 1].action} — {o.decisionHistory[o.decisionHistory.length - 1].note}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="admin-modal-footer" style={{ flexWrap: 'wrap' }}>
+              {detailLoad.isActive !== false && detailLoad.status !== 'Delivered' && (
+                <button
+                  type="button"
+                  className="admin-btn-danger"
+                  onClick={() => handleDeactivateLoad(detailLoad)}
+                >
+                  Deactivate Load
+                </button>
+              )}
+              {(detailLoad.isActive === false || detailLoad.isPublished === false) && detailLoad.status !== 'Delivered' && (
+                <button
+                  type="button"
+                  className="admin-btn-primary"
+                  onClick={() => handlePublishLoad(detailLoad)}
+                >
+                  Publish Load
+                </button>
+              )}
+              <button
+                type="button"
+                className="admin-btn-secondary"
+                onClick={() => handleOpenEditModal(detailLoad)}
+              >
+                Edit Load
+              </button>
+              {!detailLoad.driver && detailLoad.isActive !== false && (
                 <button
                   type="button"
                   className="admin-btn-primary"
@@ -406,12 +639,14 @@ const Dispatch = () => {
           <div className="admin-modal-card dispatch-create-modal" onClick={(e) => e.stopPropagation()}>
             <div className="admin-modal-header">
               <div>
-                <h3>Create &amp; Post New Load</h3>
+                <h3>{editingLoadId ? `Edit Load — ${editingLoadId}` : 'Create & Post New Load'}</h3>
                 <p style={{ fontSize: '0.84rem', color: '#64748B', marginTop: '0.2rem' }}>
-                  Post an available load for Owner-Operators or dispatch directly to a Driver
+                  {editingLoadId
+                    ? 'Update load route, schedule, cargo details, rate, or publication status'
+                    : 'Post an available load for Owner-Operators or dispatch directly to a Driver'}
                 </p>
               </div>
-              <button type="button" className="admin-modal-close" onClick={() => setShowCreateModal(false)}><X size={16} /></button>
+              <button type="button" className="admin-modal-close" onClick={() => { setShowCreateModal(false); setEditingLoadId(null); }}><X size={16} /></button>
             </div>
             <form className="dispatch-create-form" onSubmit={handleCreateLoad}>
               <div className="dispatch-modal-scroll">
@@ -564,26 +799,52 @@ const Dispatch = () => {
                       ))}
                     </select>
                   </div>
-                  <div className="admin-modal-field">
-                    <label>Assign Driver (Optional)</label>
-                    <select
-                      value={createForm.driverId}
-                      onChange={(e) => setCreateForm((p) => ({ ...p, driverId: e.target.value }))}
-                    >
-                      <option value="">Leave Unassigned (Owner selects driver)</option>
-                      {assignableDrivers.map((d) => (
-                        <option key={d.id || d.driverCode} value={d.id || d.driverCode}>
-                          {d.name} ({d.truckId || d.driverCode})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  {!editingLoadId ? (
+                    <div className="admin-modal-field">
+                      <label>Assign Driver (Optional)</label>
+                      <select
+                        value={createForm.driverId}
+                        onChange={(e) => setCreateForm((p) => ({ ...p, driverId: e.target.value }))}
+                      >
+                        <option value="">Leave Unassigned (Owner selects driver)</option>
+                        {assignableDrivers.map((d) => (
+                          <option key={d.id || d.driverCode} value={d.id || d.driverCode}>
+                            {d.name} ({d.truckId || d.driverCode})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : (
+                    <div className="admin-modal-field">
+                      <label>Publication Visibility</label>
+                      <select
+                        value={createForm.isPublished ? 'published' : 'draft'}
+                        onChange={(e) => setCreateForm((p) => ({ ...p, isPublished: e.target.value === 'published' }))}
+                      >
+                        <option value="published">Published (Visible on Mobile App)</option>
+                        <option value="draft">Draft (Hidden until Published)</option>
+                      </select>
+                    </div>
+                  )}
                 </div>
+                {!editingLoadId && !createForm.driverId && (
+                  <div className="admin-modal-field" style={{ marginTop: '0.25rem' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={createForm.isPublished}
+                        onChange={(e) => setCreateForm((p) => ({ ...p, isPublished: e.target.checked }))}
+                        style={{ width: 'auto' }}
+                      />
+                      Publish immediately to Owner Load Board
+                    </label>
+                  </div>
+                )}
               </div>
               <div className="admin-modal-footer">
-                <button type="button" className="admin-btn-secondary" onClick={() => setShowCreateModal(false)}>Cancel</button>
+                <button type="button" className="admin-btn-secondary" onClick={() => { setShowCreateModal(false); setEditingLoadId(null); }}>Cancel</button>
                 <button type="submit" className="admin-btn-primary" disabled={creatingLoad}>
-                  {creatingLoad ? 'Creating...' : 'Create Load'}
+                  {creatingLoad ? (editingLoadId ? 'Saving...' : 'Creating...') : (editingLoadId ? 'Save Changes' : 'Create Load')}
                 </button>
               </div>
             </form>

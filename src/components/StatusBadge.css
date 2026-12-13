@@ -88,3 +88,32 @@
   background-color: #DCFCE7;
   color: #10B981;
 }
+
+.status-badge.draft {
+  background-color: #FEF3C7;
+  color: #D97706;
+}
+
+.status-badge.deactivated,
+.status-badge.suspended,
+.status-badge.bid-rejected,
+.status-badge.expired {
+  background-color: #FEE2E2;
+  color: #DC2626;
+}
+
+.status-badge.accepted,
+.status-badge.bid-accepted {
+  background-color: #DCFCE7;
+  color: #16A34A;
+}
+
+.status-badge.bid-submitted {
+  background-color: #FEF3C7;
+  color: #D97706;
+}
+
+.status-badge.withdrawn {
+  background-color: #F1F5F9;
+  color: #64748B;
+}

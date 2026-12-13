@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import Dashboard from './pages/Dashboard';
@@ -19,17 +19,20 @@ import { useAdminAuth } from './context/adminAuthState';
 import './index.css';
 
 function AdminLoginModal() {
-  const { showLoginModal, setShowLoginModal, login } = useAdminAuth();
-  const [email, setEmail] = useState('admin@eventus.com');
-  const [password, setPassword] = useState('Eventus@2026');
+  const { isAuthenticated, authError, setAuthError, login } = useAdminAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  if (!showLoginModal) return null;
+  if (isAuthenticated) return null;
+
+  const displayError = error || authError;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setAuthError('');
     setLoading(true);
     try {
       await login(email.trim(), password);
@@ -51,20 +54,31 @@ function AdminLoginModal() {
             </p>
           </div>
         </div>
-        {error && <div className="admin-error-banner">{error}</div>}
+        {displayError && <div className="admin-error-banner">{displayError}</div>}
         <form onSubmit={handleSubmit}>
           <div className="admin-modal-field">
             <label>Admin Email</label>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <input
+              type="email"
+              placeholder="admin@eventus.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              required
+            />
           </div>
           <div className="admin-modal-field">
             <label>Password</label>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <input
+              type="password"
+              placeholder="Enter password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              required
+            />
           </div>
           <div className="admin-modal-footer">
-            <button type="button" className="admin-btn-secondary" onClick={() => setShowLoginModal(false)}>
-              Preview Mode
-            </button>
             <button type="submit" className="admin-btn-primary" disabled={loading}>
               {loading ? 'Signing In...' : 'Sign In'}
             </button>
@@ -76,34 +90,53 @@ function AdminLoginModal() {
 }
 
 function AdminShell() {
-  const { isAuthenticated } = useAdminAuth();
+  const { authReady, isAuthenticated } = useAdminAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  if (!authReady) {
+    return (
+      <div className="admin-modal-overlay">
+        <div className="admin-modal-card" style={{ maxWidth: '380px', textAlign: 'center' }}>
+          <h3 style={{ marginBottom: '0.35rem' }}>Eventus Admin Portal</h3>
+          <p className="admin-login-subtitle">Verifying session...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <Router>
-      <div className="app-container">
-        <Sidebar isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
-        <main className="main-content">
-          <TopBar onMenuClick={() => setMobileMenuOpen((prev) => !prev)} />
-          <div className="content-wrapper" key={isAuthenticated ? 'auth' : 'anon'}>
-            <Routes>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/dispatch" element={<Dispatch />} />
-              <Route path="/fleet" element={<Fleet />} />
-              <Route path="/owners" element={<Owners />} />
-              <Route path="/owners/:id" element={<OwnerDetails />} />
-              <Route path="/drivers" element={<Drivers />} />
-              <Route path="/applications" element={<Applications />} />
-              <Route path="/compliance" element={<Compliance />} />
-              <Route path="/roles" element={<Roles />} />
-              <Route path="/settings" element={<Settings />} />
-              <Route path="/payments" element={<Payments />} />
-              <Route path="/reports" element={<Reports />} />
-            </Routes>
-          </div>
-        </main>
-      </div>
-      <AdminLoginModal />
+      {!isAuthenticated ? (
+        <Routes>
+          <Route path="/login" element={<AdminLoginModal />} />
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      ) : (
+        <div className="app-container">
+          <Sidebar isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
+          <main className="main-content">
+            <TopBar onMenuClick={() => setMobileMenuOpen((prev) => !prev)} />
+            <div className="content-wrapper" key="auth">
+              <Routes>
+                <Route path="/login" element={<Navigate to="/" replace />} />
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/dispatch" element={<Dispatch />} />
+                <Route path="/fleet" element={<Fleet />} />
+                <Route path="/owners" element={<Owners />} />
+                <Route path="/owners/:id" element={<OwnerDetails />} />
+                <Route path="/drivers" element={<Drivers />} />
+                <Route path="/applications" element={<Applications />} />
+                <Route path="/compliance" element={<Compliance />} />
+                <Route path="/roles" element={<Roles />} />
+                <Route path="/settings" element={<Settings />} />
+                <Route path="/payments" element={<Payments />} />
+                <Route path="/reports" element={<Reports />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </div>
+          </main>
+        </div>
+      )}
     </Router>
   );
 }
