@@ -4,6 +4,7 @@ import {
   X, UserPlus
 } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
+import LiveGoogleMap from '../components/LiveGoogleMap';
 import adminApi from '../services/adminApi';
 import { useAdminAuth } from '../context/adminAuthState';
 import './Drivers.css';
@@ -108,6 +109,23 @@ const Drivers = () => {
       // Keep row snapshot
     }
   };
+
+  const activeDetailDriverKey = detailDriver?.driverCode || detailDriver?.id || '';
+
+  useEffect(() => {
+    if (!activeDetailDriverKey || !isAuthenticated) return undefined;
+    const timer = setInterval(async () => {
+      try {
+        const res = await adminApi.getDriverDetail(activeDetailDriverKey);
+        if (res.driver) {
+          setDetailDriver((prev) => (prev ? { ...prev, ...res.driver } : prev));
+        }
+      } catch {
+        // Ignore transient polling failures
+      }
+    }, 8000);
+    return () => clearInterval(timer);
+  }, [activeDetailDriverKey, isAuthenticated]);
 
   const handleAddDriver = async (e) => {
     e.preventDefault();
@@ -292,6 +310,22 @@ const Drivers = () => {
                   <option value="Suspended">Suspended (Deactivated)</option>
                 </select>
               </div>
+              {detailDriver.currentLocation?.lat && detailDriver.currentLocation?.lng && (
+                <div className="form-group form-full" style={{ marginTop: '0.75rem' }}>
+                  <div className="form-label" style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Live GPS Tracking</span>
+                    <span style={{ fontWeight: 500, color: '#64748b', fontSize: '0.76rem' }}>
+                      {detailDriver.currentLocation.city || detailDriver.loc}
+                      {detailDriver.currentLocation.speed > 0 ? ` • ${Math.round(detailDriver.currentLocation.speed)} mph` : ''}
+                    </span>
+                  </div>
+                  <LiveGoogleMap
+                    driverLocation={detailDriver.currentLocation}
+                    driverLabel={detailDriver.name}
+                    height={190}
+                  />
+                </div>
+              )}
               {detailDriver.notes && (
                 <div className="form-group form-full">
                   <div className="form-label">Notes</div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronsUp, Eye, EyeOff, ArrowRight, X } from 'lucide-react';
 import { useAdminAuth } from '../context/adminAuthState';
 import adminApi from '../services/adminApi';
@@ -8,6 +8,26 @@ const REMEMBERED_EMAIL_KEY = 'eventus_admin_remember_email';
 
 const Login = () => {
   const { isAuthenticated, authError, setAuthError, login } = useAdminAuth();
+  const [heroStats, setHeroStats] = useState({ activeLoads: 0, drivers: 0, onTimeRate: 0 });
+
+  useEffect(() => {
+    let active = true;
+    adminApi
+      .getPublicStats()
+      .then((res) => {
+        if (active && res?.stats) {
+          setHeroStats({
+            activeLoads: Number(res.stats.activeLoads ?? 0),
+            drivers: Number(res.stats.drivers ?? 0),
+            onTimeRate: Number(res.stats.onTimeRate ?? 0),
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [email, setEmail] = useState(() => {
     try {
@@ -148,17 +168,17 @@ const Login = () => {
 
           <div className="login-hero-stats">
             <div className="login-stat-item">
-              <span className="login-stat-val">10K+</span>
+              <span className="login-stat-val">{heroStats.activeLoads}</span>
               <span className="login-stat-lbl">Active Loads</span>
             </div>
             <div className="login-stat-divider" />
             <div className="login-stat-item">
-              <span className="login-stat-val">5K+</span>
+              <span className="login-stat-val">{heroStats.drivers}</span>
               <span className="login-stat-lbl">Drivers</span>
             </div>
             <div className="login-stat-divider" />
             <div className="login-stat-item">
-              <span className="login-stat-val">98%</span>
+              <span className="login-stat-val">{heroStats.onTimeRate}%</span>
               <span className="login-stat-lbl">On-Time Rate</span>
             </div>
           </div>

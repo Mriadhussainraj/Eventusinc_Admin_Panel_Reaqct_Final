@@ -151,6 +151,7 @@ export const adminApi = {
   markAllNotificationsRead: () => request('/admin/notifications/read-all', { method: 'PATCH' }),
 
   // 1. Dashboard
+  getPublicStats: () => request('/app/stats', { auth: false }),
   getDashboard: () => request('/admin/dashboard'),
 
   // 2. Dispatch / Loads
@@ -165,6 +166,10 @@ export const adminApi = {
     request(`/admin/loads/${encodeURIComponent(loadId)}/deactivate`, { method: 'PATCH' }),
   assignLoadDriver: (loadId, driverId) =>
     request(`/admin/loads/${encodeURIComponent(loadId)}/assign`, { method: 'POST', body: { driverId } }),
+  finalApproveLoad: (loadId, body = {}) =>
+    request(`/admin/loads/${encodeURIComponent(loadId)}/final-approve`, { method: 'POST', body }),
+  finalRejectLoad: (loadId, reason = '') =>
+    request(`/admin/loads/${encodeURIComponent(loadId)}/final-reject`, { method: 'POST', body: { reason } }),
   updateLoadStatus: (loadId, status) =>
     request(`/admin/loads/${encodeURIComponent(loadId)}/status`, { method: 'PATCH', body: { status } }),
   getLoadOffers: (params) => request(`/admin/offers${buildQuery(params)}`),

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Search, ChevronDown, Check, Eye, UserPlus, ArrowRight, X, Plus, Edit3 } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
+import LiveGoogleMap from '../components/LiveGoogleMap';
 import adminApi from '../services/adminApi';
 import { useAdminAuth } from '../context/adminAuthState';
 import './Dispatch.css';
@@ -269,6 +270,53 @@ const Dispatch = () => {
     }
   };
 
+  const handleFinalApprove = async (targetLoad) => {
+    const id = targetLoad.loadId || targetLoad.id;
+    try {
+      const res = await adminApi.finalApproveLoad(id);
+      setFeedback(res.message || `Final approval granted for ${id}`);
+      await fetchLoads();
+      if (detailLoad && (detailLoad.loadId === id || detailLoad.id === id)) {
+        const refreshed = await adminApi.getLoadDetail(id);
+        if (refreshed.load) setDetailLoad(refreshed.load);
+      }
+    } catch (err) {
+      setFeedback(err.message || 'Failed to grant final approval');
+    }
+  };
+
+  const handleFinalReject = async (targetLoad) => {
+    const id = targetLoad.loadId || targetLoad.id;
+    try {
+      const res = await adminApi.finalRejectLoad(id, 'Rejected by Admin during final confirmation');
+      setFeedback(res.message || `Final confirmation rejected for ${id}`);
+      await fetchLoads();
+      if (detailLoad && (detailLoad.loadId === id || detailLoad.id === id)) {
+        const refreshed = await adminApi.getLoadDetail(id);
+        if (refreshed.load) setDetailLoad(refreshed.load);
+      }
+    } catch (err) {
+      setFeedback(err.message || 'Failed to reject confirmation');
+    }
+  };
+
+  const activeDetailLoadId = detailLoad?.loadId || detailLoad?.id || '';
+
+  useEffect(() => {
+    if (!activeDetailLoadId || !isAuthenticated) return undefined;
+    const timer = setInterval(async () => {
+      try {
+        const res = await adminApi.getLoadDetail(activeDetailLoadId);
+        if (res.load) {
+          setDetailLoad((prev) => (prev ? { ...prev, ...res.load } : prev));
+        }
+      } catch {
+        // Ignore transient polling errors
+      }
+    }, 8000);
+    return () => clearInterval(timer);
+  }, [activeDetailLoadId, isAuthenticated]);
+
   const filteredLoads = loads.filter((load) => {
     const matchesStatus =
       selectedStatus === 'All Status' ||
@@ -394,7 +442,7 @@ const Dispatch = () => {
                     )}
                   </div>
                   
-                  <div className="status-cell">
+                  <div className="status-cell" style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', alignItems: 'flex-start' }}>
                     <StatusBadge
                       status={
                         load.isActive === false
@@ -410,9 +458,37 @@ const Dispatch = () => {
                         ? 'Draft'
                         : load.status}
                     </StatusBadge>
+                    {load.confirmationStatus && load.confirmationStatus !== 'Not Started' && (
+                      <span
+                        style={{
+                          fontSize: '0.7rem',
+                          fontWeight: 600,
+                          color:
+                            load.confirmationStatus === 'Approved'
+                              ? '#15803d'
+                              : load.confirmationStatus === 'Pending Admin Final Approval'
+                              ? '#b45309'
+                              : load.confirmationStatus.includes('Rejected')
+                              ? '#dc2626'
+                              : '#475569',
+                        }}
+                      >
+                        {load.confirmationStatus}
+                      </span>
+                    )}
                   </div>
                   
                   <div className="actions-cell">
+                    {load.confirmationStatus === 'Pending Admin Final Approval' && load.isActive !== false && (
+                      <button
+                        className="action-btn assign"
+                        title="Grant Final Approval"
+                        onClick={() => handleFinalApprove(load)}
+                        style={{ backgroundColor: '#dcfce7', color: '#15803d' }}
+                      >
+                        <Check size={16} />
+                      </button>
+                    )}
                     {!load.driver && load.isActive !== false && (
                       <button className="action-btn assign" title="Assign Driver" onClick={() => handleOpenAssign(load)}>
                         <UserPlus size={16} />
@@ -485,6 +561,8 @@ const Dispatch = () => {
               <div><strong>Owner-Operator:</strong> {detailLoad.ownerName || 'Open Load Board'}</div>
               <div><strong>Driver:</strong> {detailLoad.driver || 'Unassigned'}</div>
               <div><strong>Trip Stage:</strong> {detailLoad.currentTripStatus || detailLoad.status}</div>
+              <div><strong>Confirmation:</strong> {detailLoad.confirmationStatus || 'Not Started'}</div>
+              <div><strong>Live GPS:</strong> {detailLoad.assignedDriver?.currentLocation?.city || detailLoad.navigation?.currentCity || 'Pending signal'}</div>
               <div><strong>Pickup:</strong> {detailLoad.pickup?.address ? `${detailLoad.pickup.address}, ` : ''}{detailLoad.pickup?.city || detailLoad.origin}</div>
               <div><strong>Dropoff:</strong> {detailLoad.dropoff?.address ? `${detailLoad.dropoff.address}, ` : ''}{detailLoad.dropoff?.city || detailLoad.dest}</div>
               {detailLoad.deliveryNote && (
@@ -493,6 +571,72 @@ const Dispatch = () => {
               {detailLoad.podDocument?.fileName && (
                 <div style={{ gridColumn: '1 / -1' }}><strong>POD Document:</strong> {detailLoad.podDocument.fileName}</div>
               )}
+            </div>
+
+            {detailLoad.assignedDriverId && (
+              <div style={{ padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border)', marginBottom: '0.9rem', background: '#f8fafc' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <strong style={{ fontSize: '0.85rem', color: 'var(--text-navy)' }}>Confirmation Workflow Status</strong>
+                  <StatusBadge status={detailLoad.confirmationStatus === 'Approved' ? 'Delivered' : 'Pending'}>
+                    {detailLoad.confirmationStatus || 'Pending Driver Acceptance'}
+                  </StatusBadge>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem', fontSize: '0.76rem', color: '#475569' }}>
+                  <div>
+                    <strong>1. Driver Accept</strong>
+                    <div>{detailLoad.confirmation?.driverAcceptedAt ? 'Accepted' : 'Pending'}</div>
+                  </div>
+                  <div>
+                    <strong>2. Owner Confirm</strong>
+                    <div>{detailLoad.confirmation?.ownerApprovedAt ? 'Approved' : 'Pending'}</div>
+                  </div>
+                  <div>
+                    <strong>3. Admin Final Approval</strong>
+                    <div>{detailLoad.confirmation?.adminApprovedAt ? 'Approved' : 'Pending'}</div>
+                  </div>
+                </div>
+                {detailLoad.confirmationStatus === 'Pending Admin Final Approval' && (
+                  <div style={{ display: 'flex', gap: '0.6rem', marginTop: '0.75rem', flexWrap: 'wrap' }}>
+                    <button type="button" className="admin-btn-primary" onClick={() => handleFinalApprove(detailLoad)}>
+                      Grant Final Approval
+                    </button>
+                    <button type="button" className="admin-btn-danger" onClick={() => handleFinalReject(detailLoad)}>
+                      Reject Confirmation
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div style={{ marginBottom: '0.9rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+                <strong style={{ fontSize: '0.85rem', color: 'var(--text-navy)' }}>Live Route &amp; Driver GPS Tracking</strong>
+                <span style={{ fontSize: '0.76rem', color: '#64748b' }}>
+                  {detailLoad.navigation?.distanceRemainingMiles != null
+                    ? `${detailLoad.navigation.distanceRemainingMiles} mi remaining`
+                    : detailLoad.distance}
+                  {detailLoad.navigation?.etaText ? ` • ETA ${detailLoad.navigation.etaText}` : ''}
+                </span>
+              </div>
+              <LiveGoogleMap
+                pickup={detailLoad.pickup || detailLoad.pickupCoords}
+                dropoff={detailLoad.dropoff || detailLoad.dropoffCoords}
+                driverLocation={
+                  detailLoad.assignedDriver?.currentLocation?.lat
+                    ? detailLoad.assignedDriver.currentLocation
+                    : detailLoad.navigation?.currentLat
+                    ? {
+                        lat: detailLoad.navigation.currentLat,
+                        lng: detailLoad.navigation.currentLng,
+                        city: detailLoad.navigation.currentCity,
+                      }
+                    : null
+                }
+                routePolyline={detailLoad.navigation?.routePolyline}
+                trail={detailLoad.navigation?.trail}
+                driverLabel={detailLoad.driver || 'Assigned Driver'}
+                height={220}
+              />
             </div>
             <div className="admin-modal-field">
               <label>Update Load Status</label>
